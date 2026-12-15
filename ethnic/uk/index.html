@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>英國城市族裔分佈互動地圖</title>
+<meta name="claude:search" content="以英國 2021／2022 年人口普查族裔資料繪製的城市族裔點密度互動地圖，可用下拉選單切換倫敦、伯明罕、曼徹斯特、利物浦、格拉斯哥、愛丁堡、貝爾法斯特。黑色底圖上每一點代表 5 或 10 位居民，依族裔上色，可縮放、開關族裔圖層並點選小區查看人口組成。類似族裔點地圖或 racial dot map。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#000;--ink:#f2f2f2;--mute:#9a9ca3;--panel:rgba(12,12,14,.86);--line:#2a2b30}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow:hidden}
+#map{position:fixed;inset:0;touch-action:none;cursor:grab}
+#map.drag{cursor:grabbing}
+#map canvas{position:absolute;inset:0;width:100%;height:100%}
+.panel{position:fixed;left:16px;top:16px;width:330px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);overflow:auto;background:var(--panel);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;padding:18px 18px 14px;z-index:2}
+h1{font-size:26px;line-height:1.15;margin:0 0 6px;font-weight:900;letter-spacing:.02em}
+.sub{color:var(--mute);font-size:13px;margin:0 0 14px}
+.legend{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.legend button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:14px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:40px;padding:6px 10px;border-radius:9px;cursor:pointer;border:1px solid transparent}
+.legend button:hover{background:#ffffff0d}
+.legend button:focus-visible,.btn:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.legend button[aria-pressed=false]{opacity:.38}
+.legend .dot{width:14px;height:14px;border-radius:50%}
+.legend .nm{font-weight:500}
+.legend .pc{font-variant-numeric:tabular-nums;color:var(--mute);font-size:13px}
+.legend .bar{grid-column:2/4;height:3px;border-radius:2px;margin-top:-2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.btn{all:unset;box-sizing:border-box;min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);font-size:13px;cursor:pointer;color:var(--ink)}
+.btn:hover{background:#ffffff12}
+label.sz{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-top:10px}
+input[type=range]{flex:1;accent-color:#fff}
+.src{font-size:12px;color:var(--mute);margin:12px 0 0}
+.src a{color:#cfd2d8}
+#toggle{display:none}
+.zoom{position:fixed;right:16px;top:16px;display:grid;gap:6px;z-index:2}
+.zoom .btn{width:44px;height:44px;display:grid;place-items:center;font-size:20px;background:var(--panel);padding:0}
+#info{position:fixed;right:16px;bottom:16px;width:310px;max-width:calc(100vw - 32px);max-height:calc(100vh - 200px);overflow:auto;background:var(--panel);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;padding:14px 16px;z-index:2;display:none}
+#info h2{font-size:18px;margin:0;line-height:1.25}
+#info .meta{color:var(--mute);font-size:12px;margin:2px 0 10px}
+#info .r{display:grid;grid-template-columns:76px minmax(0,1fr) 48px;gap:8px;align-items:center;font-size:13px;margin:4px 0}
+#info .t{height:8px;background:#ffffff14;border-radius:4px;overflow:hidden}
+#info .t i{display:block;height:100%}
+#info .v{text-align:right;font-variant-numeric:tabular-nums}
+#info h3{font-size:13px;color:var(--mute);font-weight:500;margin:12px 0 4px}
+#info .d{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px;margin:2px 0}
+#info .d b{width:8px;height:8px;border-radius:50%}
+#info .d span:last-child{font-variant-numeric:tabular-nums;color:var(--mute)}
+select{all:unset;box-sizing:border-box;display:block;width:100%;min-height:44px;padding:8px 36px 8px 12px;margin:2px 0 10px;border:1px solid #3a3c44;border-radius:9px;font-size:16px;font-weight:700;cursor:pointer;background:#1b1c21 url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2712%27 height=%278%27%3E%3Cpath d=%27M1 1l5 5 5-5%27 stroke=%27%23ccc%27 stroke-width=%272%27 fill=%27none%27/%3E%3C/svg%3E") no-repeat right 12px center;color:var(--ink)}
+select:focus-visible{outline:2px solid #fff;outline-offset:1px}
+select option{background:#1b1c21;color:#f2f2f2}
+#mode{font-size:11px;color:#6d7077;margin-top:6px}
+#load{position:fixed;inset:0;display:grid;place-items:center;z-index:5;background:#000;color:var(--mute);font-size:14px;transition:opacity .4s;padding:20px;text-align:center}
+#load.done{opacity:0;pointer-events:none}
+@media(max-width:640px){
+ .panel{left:10px;top:10px;padding:12px 14px;width:calc(100vw - 80px)}
+ h1{font-size:20px}
+ .panel.min .body{display:none}
+ #toggle{display:inline-grid}
+ .zoom{right:10px;top:10px}
+ #info{left:10px;right:10px;bottom:10px;width:auto;max-width:none;max-height:50vh}
+}
+@media(prefers-reduced-motion:reduce){#load{transition:none}}
+</style>
+</head>
+<body>
+<div id="load">正在載入…</div>
+<div id="map"><canvas id="base"></canvas><canvas id="gl"></canvas><canvas id="top"></canvas></div>
+
+<section class="panel" id="panel">
+ <div style="display:flex;justify-content:space-between;gap:8px;align-items:start">
+  <h1>英國城市族裔分佈地圖</h1>
+  <button class="btn" id="toggle" aria-expanded="true">收合</button>
+ </div>
+ <label for="city" class="sub" style="display:block;margin:4px 0 2px">選擇城市</label>
+ <select id="city">
+  <option value="london">倫敦 London</option>
+  <option value="birmingham">伯明罕 Birmingham</option>
+  <option value="manchester">曼徹斯特 Manchester</option>
+  <option value="liverpool">利物浦 Liverpool</option>
+  <option value="glasgow">格拉斯哥 Glasgow</option>
+  <option value="edinburgh">愛丁堡 Edinburgh</option>
+  <option value="belfast">貝爾法斯特 Belfast</option>
+ </select>
+ <div class="body">
+  <p class="sub" id="sub"></p>
+  <ul class="legend" id="legend"></ul>
+  <div class="row">
+   <button class="btn" id="all">全部顯示</button>
+   <button class="btn" id="none">全部隱藏</button>
+  </div>
+  <label class="sz">點的大小 <input type="range" id="size" min="0.5" max="3" step="0.1" value="1.2"></label>
+  <p class="src"><span id="note"></span>點擊族裔可開關圖層；點擊地圖查看該小區的人口組成與細項族裔。點位在各小區內隨機分佈，並非實際住址。族裔為居民自行申報。<br><span id="srcline"></span></p>
+  <div id="mode"></div>
+ </div>
+</section>
+
+<div class="zoom">
+ <button class="btn" id="zin" aria-label="放大">+</button>
+ <button class="btn" id="zout" aria-label="縮小">−</button>
+ <button class="btn" id="zreset" aria-label="回到全市" style="font-size:14px">⌂</button>
+</div>
+
+<aside id="info" aria-live="polite"></aside>
+
+<script>
+{
+const COLORS=['#3d8bff','#ffb320','#e04dff','#2fd15a','#b8875a','#ff4d5e'];
+const GB_CATS=['英國白人','其他白人（含歐陸移民）','亞裔','非裔','混血','其他族裔'];
+const E_DET=[['孟加拉裔',2],['華裔',2],['印度裔',2],['巴基斯坦裔',2],['其他亞裔',2],['非洲裔',3],['加勒比海裔',3],['其他黑人',3],['白人與亞裔混血',4],['白人與非洲黑人混血',4],['白人與加勒比海黑人混血',4],['其他混血',4],['英國白人',0],['愛爾蘭白人',1],['吉普賽／愛爾蘭遊民',1],['羅姆人',1],['其他白人',1],['阿拉伯裔',5],['其他族裔',5]];
+const S_DET=[['巴基斯坦裔',2],['印度裔',2],['孟加拉裔',2],['華裔',2],['其他亞裔',2],['非洲裔',3],['加勒比海裔／黑人',3],['混血',4],['蘇格蘭白人',0],['其他英國白人',0],['愛爾蘭白人',1],['吉普賽／遊民',1],['波蘭白人',1],['其他白人',1],['阿拉伯裔',5],['其他族裔',5]];
+const N_DET=[['印度裔',2],['華裔',2],['菲律賓裔',2],['巴基斯坦裔',2],['其他亞裔',2],['非洲裔',3],['其他黑人',3],['混血',4],['白人',0],['愛爾蘭遊民',1],['羅姆人',1],['阿拉伯裔',5],['其他族裔',5]];
+const SRC_E='資料：Office for National Statistics, Census 2021 表 TS021 Ethnic group（Output Area 層級，經 <a href="https://github.com/alexsingleton/Census_2021_Output_Areas" target="_blank" rel="noopener">alexsingleton</a> 整理），彙總至 LSOA；邊界：ONS LSOA 2021（經 <a href="https://github.com/britishredcrosssociety/geographr" target="_blank" rel="noopener">geographr</a>）。Contains OS data © Crown copyright and database right 2021。';
+const SRC_S='資料：National Records of Scotland, Scotland’s Census 2022 表 UV201 Ethnic group（Output Area 層級，經 <a href="https://github.com/Geographic-Data-Service/Scotland_Census_2022_OA" target="_blank" rel="noopener">Geographic Data Service</a> 整理），依郵遞區號對照彙總至 2011 Data Zone；邊界：Scottish Government Data Zones 2011（經 <a href="https://github.com/britishredcrosssociety/geographr" target="_blank" rel="noopener">geographr</a>）。';
+const SRC_N='資料：NISRA, Census 2021 Ethnic group（Data Zone 層級，經 <a href="https://github.com/Geographic-Data-Service/Northern_Ireland_Census_2022_Data_Zone" target="_blank" rel="noopener">Geographic Data Service</a> 整理），彙總至 Super Data Zone；邊界：NISRA SDZ 2021（經 <a href="https://github.com/britishredcrosssociety/geographr" target="_blank" rel="noopener">geographr</a>）。';
+const BORO={'City of London':'倫敦市','Westminster':'西敏市','Camden':'康登','Islington':'伊斯靈頓','Hackney':'哈克尼','Tower Hamlets':'陶爾哈姆萊茨','Southwark':'南華克','Lambeth':'蘭貝斯','Wandsworth':'旺茲沃思','Hammersmith and Fulham':'漢默史密斯-富勒姆','Kensington and Chelsea':'肯辛頓-切爾西','Newham':'紐漢','Greenwich':'格林威治','Lewisham':'路易舍姆','Barking and Dagenham':'巴金-達格納姆','Haringey':'哈林蓋','Waltham Forest':'沃爾瑟姆森林','Redbridge':'雷德布里奇','Havering':'哈弗靈','Bexley':'貝克斯利','Bromley':'布羅姆利','Croydon':'克羅伊登','Sutton':'薩頓','Merton':'默頓','Kingston upon Thames':'泰晤士河畔京斯頓','Richmond upon Thames':'泰晤士河畔列治文','Hounslow':'豪恩斯洛','Hillingdon':'希靈登','Ealing':'伊靈','Harrow':'哈羅','Brent':'布倫特','Barnet':'巴尼特','Enfield':'恩菲爾德'};
+const CITIES={
+ london:{n:'倫敦',yr:'2021 年英格蘭及威爾斯人口普查',scope:'大倫敦 33 區',unit:'LSOA 小區（約 1,500 人）',cats:GB_CATS,det:E_DET,src:SRC_E,labels:[
+ ['倫敦市',-0.093,51.515,2],['西敏市',-0.150,51.512,2],['康登',-0.157,51.548,2],['伊斯靈頓',-0.108,51.552,2],['哈克尼',-0.062,51.552,0],['陶爾哈姆萊茨',-0.030,51.517,0],['南華克',-0.075,51.470,0],['蘭貝斯',-0.117,51.450,0],['旺茲沃思',-0.185,51.448,0],['漢默史密斯-富勒姆',-0.222,51.492,2],['肯辛頓-切爾西',-0.192,51.500,2],['紐漢',0.035,51.530,0],['格林威治',0.060,51.470,0],['路易舍姆',-0.020,51.445,0],['巴金-達格納姆',0.133,51.547,0],['哈林蓋',-0.103,51.590,0],['沃爾瑟姆森林',-0.010,51.592,0],['雷德布里奇',0.075,51.580,0],['哈弗靈',0.215,51.565,0],['貝克斯利',0.140,51.455,0],['布羅姆利',0.040,51.375,0],['克羅伊登',-0.085,51.360,0],['薩頓',-0.180,51.360,0],['默頓',-0.190,51.410,0],['京斯頓',-0.285,51.390,0],['列治文',-0.320,51.445,0],['豪恩斯洛',-0.375,51.465,0],['希靈登',-0.445,51.540,0],['伊靈',-0.330,51.522,0],['哈羅',-0.340,51.595,0],['布倫特',-0.262,51.558,0],['巴尼特',-0.205,51.615,0],['恩菲爾德',-0.080,51.648,0],
+ ['紹索爾',-0.378,51.509,1],['白教堂',-0.062,51.518,1],['布里克斯頓',-0.114,51.462,1],['佩克漢',-0.069,51.472,1],['斯坦福山',-0.073,51.571,1],['溫布利',-0.296,51.556,1],['東漢姆',0.053,51.537,1],['托特納姆',-0.068,51.600,1],['戈爾德斯格林',-0.200,51.574,1],['中國城',-0.131,51.511,1],['伊爾福德',0.071,51.559,1],['伍利奇',0.069,51.490,1],['金絲雀碼頭',-0.019,51.505,1],['諾丁山',-0.205,51.513,1],['埃奇韋爾路',-0.170,51.519,1],['新莫爾登',-0.256,51.403,1],['斯特拉福',-0.003,51.542,1],['帕默斯格林',-0.111,51.618,1],['圖廷',-0.168,51.428,1],['達格納姆',0.148,51.540,1]]},
+ birmingham:{n:'伯明罕',yr:'2021 年英格蘭及威爾斯人口普查',scope:'伯明罕市議會轄區',unit:'LSOA 小區（約 1,500 人）',cats:GB_CATS,det:E_DET,src:SRC_E,labels:[
+ ['市中心',-1.898,52.480,0],['斯帕克布魯克',-1.865,52.462,0],['斯莫爾希思',-1.850,52.474,1],['漢茲沃思',-1.928,52.507,0],['洛茲爾斯',-1.902,52.500,1],['阿斯頓',-1.878,52.502,1],['薩頓科德菲爾德',-1.825,52.565,0],['塞利奧克',-1.935,52.440,0],['長橋',-1.990,52.395,0],['霍奇山',-1.800,52.495,0],['埃奇巴斯頓',-1.925,52.465,1],['艾倫岩',-1.840,52.488,1],['厄丁頓',-1.840,52.520,0],['霍爾格林',-1.840,52.430,0]]},
+ manchester:{n:'曼徹斯特',yr:'2021 年英格蘭及威爾斯人口普查',scope:'曼徹斯特市議會轄區',unit:'LSOA 小區（約 1,500 人）',cats:GB_CATS,det:E_DET,src:SRC_E,labels:[
+ ['市中心',-2.243,53.481,0],['朗賽特',-2.200,53.458,0],['魯什霍姆',-2.222,53.452,1],['莫斯賽德',-2.242,53.461,1],['奇塔姆山',-2.238,53.508,0],['戈頓',-2.175,53.465,0],['威森肖',-2.270,53.385,0],['迪斯伯里',-2.230,53.415,0],['喬爾頓',-2.275,53.442,0],['中國城',-2.239,53.478,1],['布萊克利',-2.215,53.522,0],['哈普赫',-2.200,53.508,1],['機場',-2.275,53.360,0]]},
+ liverpool:{n:'利物浦',yr:'2021 年英格蘭及威爾斯人口普查',scope:'利物浦市議會轄區',unit:'LSOA 小區（約 1,500 人）',cats:GB_CATS,det:E_DET,src:SRC_E,labels:[
+ ['市中心',-2.985,53.407,0],['中國城',-2.976,53.400,1],['托克斯泰斯',-2.962,53.390,0],['安菲爾德',-2.961,53.433,0],['沃頓',-2.965,53.450,0],['埃弗頓',-2.968,53.418,1],['威弗特里',-2.922,53.398,0],['斯皮克',-2.845,53.343,0],['克羅克斯泰斯',-2.900,53.448,0],['伍爾頓',-2.865,53.375,0],['艾格伯斯',-2.935,53.365,0],['大學區',-2.966,53.405,1]]},
+ glasgow:{n:'格拉斯哥',yr:'2022 年蘇格蘭人口普查',scope:'格拉斯哥市議會轄區',unit:'Data Zone 小區（約 800 人）',cats:GB_CATS,det:S_DET,src:SRC_S,labels:[
+ ['市中心',-4.255,55.861,0],['波洛克希爾茲',-4.282,55.838,0],['戈萬希爾',-4.258,55.834,1],['西區',-4.292,55.874,0],['戈萬',-4.312,55.862,0],['伊斯特豪斯',-4.105,55.865,0],['德魯姆查佩爾',-4.370,55.906,0],['波洛克',-4.345,55.825,0],['斯普林伯恩',-4.230,55.885,0],['帕克海德',-4.200,55.850,0],['卡斯卡特',-4.262,55.814,0],['加納特希爾',-4.266,55.867,1],['伍德賽德',-4.275,55.872,1]]},
+ edinburgh:{n:'愛丁堡',yr:'2022 年蘇格蘭人口普查',scope:'愛丁堡市議會轄區',unit:'Data Zone 小區（約 800 人）',cats:GB_CATS,det:S_DET,src:SRC_S,labels:[
+ ['舊城',-3.190,55.949,0],['新城',-3.200,55.956,1],['利斯',-3.170,55.975,0],['波托貝洛',-3.110,55.952,0],['莫寧賽德',-3.210,55.928,0],['克雷格米勒',-3.140,55.932,0],['威斯特海爾斯',-3.285,55.913,0],['皮爾頓',-3.235,55.975,0],['紐因頓',-3.180,55.938,1],['戈吉',-3.237,55.937,1],['科斯托芬',-3.280,55.941,0],['南昆斯費里',-3.395,55.990,0],['機場',-3.365,55.950,0]]},
+ belfast:{n:'貝爾法斯特',yr:'2021 年北愛爾蘭人口普查',scope:'貝爾法斯特市議會轄區',unit:'Super Data Zone 小區（約 2,000 人）',cats:['白人（北愛普查未細分）','愛爾蘭遊民／羅姆人','亞裔','非裔','混血','其他族裔'],det:N_DET,src:SRC_N,
+ short:['白人','遊民／羅姆','亞裔','非裔','混血','其他族裔'],note:'北愛普查沒有把白人細分為英國白人與其他白人，因此藍色代表全部白人。',labels:[
+ ['市中心',-5.930,54.597,0],['西貝爾法斯特',-5.985,54.592,0],['北貝爾法斯特',-5.945,54.628,0],['東貝爾法斯特',-5.880,54.598,0],['南貝爾法斯特',-5.930,54.568,0],['女王大學',-5.935,54.584,1],['泰坦尼克區',-5.910,54.607,1],['福爾斯路',-5.962,54.596,1],['尚基爾路',-5.952,54.607,1]]}
+};
+const $=id=>document.getElementById(id);
+const map=$('map'),base=$('base'),top=$('top');let glc=$('gl');
+const bctx=base.getContext('2d'),tctx=top.getContext('2d');
+const force2d=/[?&#]2d\b/.test(location.search+location.hash);
+let gl=null;
+try{if(!force2d)gl=glc.getContext('webgl',{antialias:false,premultipliedAlpha:false})}catch(e){gl=null}
+let W=0,H=0,DPR=1,cx=30000,cy=30000,s=0.01,s0=0.01,meta=null,tracts=[],landPath=null,borderPath=null,sel=null,N=0,city=null,C=null,loadSeq=0;
+const vis=[1,1,1,1,1,1];let dotSize=1.2;
+const cache={};
+
+function hex(h){return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255)}
+function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function setMode(){$('mode').textContent=gl?'繪圖模式：GPU（WebGL）':'繪圖模式：一般（Canvas 2D）'}
+
+let TOT=null;
+function renderLegend(){
+ const names=C?C.cats:GB_CATS;
+ $('legend').innerHTML=names.map((n,i)=>{const p=TOT?TOT[i]/TOT.sum*100:0;return `<li><button data-i="${i}" aria-pressed="${!!vis[i]}"><span class="dot" style="background:${COLORS[i]}"></span><span class="nm">${n}</span><span class="pc">${TOT?TOT[i].toLocaleString()+' 人・'+p.toFixed(1)+'%':''}</span><span class="bar" style="background:${COLORS[i]};width:${p.toFixed(1)}%"></span></button></li>`}).join('');
+}
+
+// ---- WebGL（失敗時自動改用 Canvas 2D）----
+const vs=`attribute vec2 p;attribute float c;uniform vec2 ctr;uniform vec2 hv;uniform float s;uniform float sz;uniform float vis[6];uniform vec3 col[6];varying vec3 vc;
+void main(){int i=int(c+.5);float v=0.;vec3 cc=vec3(0.);
+for(int j=0;j<6;j++){if(j==i){v=vis[j];cc=col[j];}}
+vc=cc;gl_Position=v>.5?vec4((p-ctr)*s/hv*vec2(1.,-1.),0.,1.):vec4(2.,2.,2.,1.);gl_PointSize=sz;}`;
+const fs=`precision mediump float;varying vec3 vc;uniform float a;uniform float rnd;
+void main(){if(rnd>.5){vec2 d=gl_PointCoord-.5;if(dot(d,d)>.25)discard;}gl_FragColor=vec4(vc,a);}`;
+let prog,U={},uvis,ucol,dctx=null,POS=null,CAT=null,B1=null,B2=null;const RGB=COLORS.map(c=>hex(c).map(v=>Math.round(v*255)));
+function initGL(){
+ function sh(t,src){const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o}
+ prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,vs));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,fs));
+ gl.bindAttribLocation(prog,0,'p');gl.bindAttribLocation(prog,1,'c');gl.linkProgram(prog);
+ if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw new Error('link');
+ gl.useProgram(prog);
+ ['ctr','hv','s','sz','a','rnd'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));
+ uvis=gl.getUniformLocation(prog,'vis');ucol=gl.getUniformLocation(prog,'col');
+ gl.uniform3fv(ucol,new Float32Array(COLORS.flatMap(hex)));
+ gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+ B1=gl.createBuffer();B2=gl.createBuffer();
+}
+if(gl){try{initGL()}catch(e){console.warn('WebGL 初始化失敗，改用 2D',e);gl=null}}
+if(!gl)use2d();
+function use2d(){gl=null;const c=document.createElement('canvas');c.id='gl';glc.replaceWith(c);glc=c;dctx=c.getContext('2d');glc.width=Math.round(W*DPR);glc.height=Math.round(H*DPR);setMode()}
+setMode();
+
+// ---- 視野：限縮在城市範圍內 ----
+function clampView(){
+ if(!meta)return;
+ s=Math.max(s0*0.9,Math.min(s0*120,s));
+ const x0=meta.off,x1=meta.off+meta.gw,y0=meta.off,y1=meta.off+meta.gh;
+ // 畫面中心只能停在城市範圍內（寬螢幕時扣掉左側面板）
+ const lp=W>700?176/s:0;
+ cx=Math.min(Math.max(cx,x0-lp),x1);cy=Math.min(Math.max(cy,y0),y1);
+}
+function goHome(){
+ s=s0;if(!meta)return;
+ cx=meta.off+meta.gw/2-(W>700?176/s:0);cy=meta.off+meta.gh/2;
+}
+function fit(){
+ if(!meta)return;
+ s0=Math.min((W>700?W-390:W-24)/meta.gw,(H-(W>700?40:80))/meta.gh);
+}
+function resize(){
+ DPR=Math.min(window.devicePixelRatio||1,2);W=map.clientWidth;H=map.clientHeight;
+ for(const c of [base,glc,top]){c.width=Math.round(W*DPR);c.height=Math.round(H*DPR)}
+ if(gl)gl.viewport(0,0,glc.width,glc.height);
+ const home=Math.abs(s-s0)<1e-12;fit();if(home)goHome();draw();
+}
+let raf=0;function draw(){if(!raf)raf=requestAnimationFrame(frame)}
+function drawDots(){
+ const z=s/s0;
+ if(gl){
+  gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);if(!N)return;
+  gl.uniform2f(U.ctr,cx,cy);gl.uniform2f(U.hv,W/2,H/2);gl.uniform1f(U.s,s);
+  const px=Math.max(1,Math.min(14,dotSize*Math.pow(z,.55)))*DPR;
+  gl.uniform1f(U.sz,px);gl.uniform1f(U.rnd,px>3?1:0);
+  gl.uniform1f(U.a,Math.min(.95,.55+z*.05));
+  gl.uniform1fv(uvis,new Float32Array(vis));
+  gl.drawArrays(gl.POINTS,0,N);
+  const err=gl.getError();if(err&&err!==gl.CONTEXT_LOST_WEBGL)throw new Error('WebGL error '+err);
+ }else if(dctx){
+  const cw=glc.width,ch=glc.height;dctx.clearRect(0,0,cw,ch);if(!N)return;
+  const img=dctx.createImageData(cw,ch),d=img.data;
+  const r=Math.max(1,Math.round(Math.min(14,dotSize*Math.pow(z,.55))*DPR)),k=s*DPR,ox=(W/2-cx*s)*DPR,oy=(H/2-cy*s)*DPR,al=Math.round(Math.min(.95,.55+z*.05)*255);
+  for(let i=0;i<N;i++){const c=CAT[i];if(!vis[c])continue;const x=(POS[2*i]*k+ox)|0,y=(POS[2*i+1]*k+oy)|0;if(x<0||y<0||x+r>cw||y+r>ch)continue;const col=RGB[c];
+   for(let yy=y;yy<y+r;yy++){let o=(yy*cw+x)*4;for(let xx=0;xx<r;xx++,o+=4){d[o]=col[0];d[o+1]=col[1];d[o+2]=col[2];d[o+3]=al}}}
+  dctx.putImageData(img,0,0);
+ }
+}
+function frame(){
+ raf=0;clampView();
+ bctx.setTransform(1,0,0,1,0,0);bctx.fillStyle='#000';bctx.fillRect(0,0,base.width,base.height);
+ if(landPath){
+  const k=s*DPR;bctx.setTransform(k,0,0,k,(W/2-cx*s)*DPR,(H/2-cy*s)*DPR);
+  bctx.fillStyle='#16171b';bctx.fill(landPath,'evenodd');
+  if(s/s0>2.5){bctx.strokeStyle='#26282e';bctx.lineWidth=1/s;bctx.stroke(borderPath)}
+ }
+ try{drawDots()}catch(e){console.warn('WebGL 繪圖失敗，改用 2D',e);use2d();try{drawDots()}catch(e2){}}
+ tctx.setTransform(1,0,0,1,0,0);tctx.clearRect(0,0,top.width,top.height);
+ if(sel){const k=s*DPR;tctx.setTransform(k,0,0,k,(W/2-cx*s)*DPR,(H/2-cy*s)*DPR);tctx.strokeStyle='#fff';tctx.lineWidth=2/s;tctx.stroke(sel.path)}
+ if(meta&&C){
+  tctx.setTransform(DPR,0,0,DPR,0,0);tctx.textAlign='center';tctx.textBaseline='middle';
+  const z=s/s0;
+  for(const [t,lon,lat,lv] of C.labels){
+   if(lv===1&&z<1.8)continue;if(lv===2&&(z<1.7||z>4.5))continue;if(lv===0&&z>6)continue;
+   const [u,v]=proj(lon,lat);const x=(u-cx)*s+W/2,y=(v-cy)*s+H/2;
+   if(x<-80||y<-20||x>W+80||y>H+20)continue;
+   tctx.font=lv===1?'700 13px "Noto Sans TC",sans-serif':'900 14px "Noto Sans TC",sans-serif';
+   tctx.lineWidth=4;tctx.strokeStyle='rgba(0,0,0,.85)';tctx.strokeText(t,x,y);
+   tctx.fillStyle=lv===1?'rgba(255,255,255,.85)':'rgba(255,255,255,.95)';tctx.fillText(t,x,y);
+  }
+ }
+}
+function proj(lon,lat){const [Wl,,,Nl]=meta.bbox;return [(lon-Wl)*meta.k*meta.sc+meta.off,(Nl-lat)*meta.sc+meta.off]}
+
+const ptrs=new Map();let moved=0,pinch0=null;
+function zoomAt(f,x,y){const ns=Math.max(s0*.9,Math.min(s0*120,s*f));f=ns/s;cx+=(x-W/2)/s*(1-1/f);cy+=(y-H/2)/s*(1-1/f);s=ns;draw()}
+map.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*(e.deltaMode?0.05:0.0018)),e.offsetX,e.offsetY)},{passive:false});
+map.addEventListener('pointerdown',e=>{map.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.offsetX,y:e.offsetY});moved=0;map.classList.add('drag');if(ptrs.size===2)pinch0=null});
+map.addEventListener('pointermove',e=>{
+ const p=ptrs.get(e.pointerId);if(!p)return;
+ if(ptrs.size===1){const dx=e.offsetX-p.x,dy=e.offsetY-p.y;moved+=Math.abs(dx)+Math.abs(dy);cx-=dx/s;cy-=dy/s;draw()}
+ p.x=e.offsetX;p.y=e.offsetY;
+ if(ptrs.size===2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+  if(pinch0){zoomAt(d/pinch0.d,mx,my);cx-=(mx-pinch0.x)/s;cy-=(my-pinch0.y)/s}pinch0={d,x:mx,y:my};moved=99}
+});
+function up(e){if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);pinch0=null;if(!ptrs.size){map.classList.remove('drag');if(moved<6&&e.type==='pointerup')pick(e.offsetX,e.offsetY)}}
+map.addEventListener('pointerup',up);map.addEventListener('pointercancel',up);
+map.addEventListener('dblclick',e=>zoomAt(2,e.offsetX,e.offsetY));
+$('zin').onclick=()=>zoomAt(1.6,W/2,H/2);$('zout').onclick=()=>zoomAt(1/1.6,W/2,H/2);
+$('zreset').onclick=()=>{goHome();draw()};
+$('legend').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;vis[i]=vis[i]?0:1;b.setAttribute('aria-pressed',!!vis[i]);draw()});
+$('all').onclick=()=>{vis.fill(1);document.querySelectorAll('#legend button').forEach(b=>b.setAttribute('aria-pressed','true'));draw()};
+$('none').onclick=()=>{vis.fill(0);document.querySelectorAll('#legend button').forEach(b=>b.setAttribute('aria-pressed','false'));draw()};
+$('size').oninput=e=>{dotSize=+e.target.value;draw()};
+$('toggle').onclick=()=>{const p=$('panel');const m=p.classList.toggle('min');$('toggle').textContent=m?'圖例':'收合';$('toggle').setAttribute('aria-expanded',!m)};
+if(matchMedia('(max-width:640px)').matches)$('toggle').click();
+$('city').onchange=e=>{const k=e.target.value;try{history.replaceState(null,'','#'+k)}catch(_){}loadCity(k)};
+new ResizeObserver(resize).observe(map);
+
+const hit=document.createElement('canvas').getContext('2d');
+function pick(x,y){
+ const u=(x-W/2)/s+cx,v=(y-H/2)/s+cy;sel=null;
+ for(const t of tracts){if(u<t.b[0]||u>t.b[2]||v<t.b[1]||v>t.b[3])continue;if(hit.isPointInPath(t.path,u,v,'evenodd')){sel=t;break}}
+ const box=$('info');
+ if(!sel){box.style.display='none';draw();return}
+ const sum=sel.p||1;
+ const det=sel.d.map((v,i)=>[v,i]).filter(a=>a[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,8);
+ let title,sub;
+ if(city==='london'){const [bo,wd]=String(sel.w).split('|');title=`${BORO[bo]||bo}・${wd||''}`;sub=`${bo}・LSOA ${sel.n}（${sel.id}）`}
+ else if(city==='glasgow'||city==='edinburgh'){title=sel.n;sub=`Data Zone ${sel.id}`}
+ else if(city==='belfast'){title=sel.n.replace(/_/g,' ');sub=`${sel.w}・SDZ ${sel.id}`}
+ else{title=sel.w||sel.n;sub=`LSOA ${sel.n}（${sel.id}）`}
+ box.innerHTML=`<h2>${esc(title)}</h2><div class="meta">${esc(sub)}・人口 ${sel.p.toLocaleString()} 人</div>`+
+  (C.short||C.cats).map((n,i)=>{const p=sel.c[i]/sum*100;return `<div class="r"><span>${n.replace(/（.*）/,'')}</span><span class="t"><i style="width:${p.toFixed(1)}%;background:${COLORS[i]}"></i></span><span class="v">${p.toFixed(1)}%</span></div>`}).join('')+
+  `<h3>主要細項族裔</h3>`+det.map(([v,i])=>`<div class="d"><b style="background:${COLORS[C.det[i][1]]}"></b><span>${C.det[i][0]}</span><span>${v.toLocaleString()} 人・${(v/sum*100).toFixed(1)}%</span></div>`).join('')+
+  `<div class="row" style="margin-top:8px"><button class="btn" id="close">關閉</button></div>`;
+ box.style.display='block';$('close').onclick=()=>{sel=null;box.style.display='none';draw()};draw();
+}
+
+async function getBytes(url,onp){
+ const r=await fetch(url);if(!r.ok)throw new Error(url+' HTTP '+r.status);const len=+r.headers.get('content-length')||0;
+ if(!r.body)return new Uint8Array(await r.arrayBuffer());
+ const rd=r.body.getReader();const parts=[];let got=0;
+ for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onp(got,len)}
+ const out=new Uint8Array(got);let o=0;for(const p of parts){out.set(p,o);o+=p.length}return out;
+}
+async function fetchCity(k){
+ if(cache[k])return cache[k];
+ const mb=b=>(b/1048576).toFixed(1);
+ const [tb,db0]=await Promise.all([getBytes('cities/'+k+'.json',()=>{}),getBytes('cities/'+k+'.dots.txt',(g,l)=>{$('load').textContent=`正在載入${CITIES[k].n}的人口點… ${mb(g)}${l?' / '+mb(l):''} MB`})]);
+ const m=JSON.parse(new TextDecoder().decode(tb));
+ m.gw=(m.bbox[2]-m.bbox[0])*m.k*m.sc;m.gh=(m.bbox[3]-m.bbox[1])*m.sc;
+ const bin=atob(new TextDecoder().decode(db0).trim());const db=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)db[i]=bin.charCodeAt(i);
+ const land=new Path2D();const tot=[0,0,0,0,0,0];
+ const tr=m.tracts.map(t=>{const p=new Path2D();let b=[1e9,1e9,-1e9,-1e9];
+  for(const r of t.r){for(let i=0;i<r.length;i+=2){const x=r[i],y=r[i+1];i?p.lineTo(x,y):p.moveTo(x,y);if(x<b[0])b[0]=x;if(y<b[1])b[1]=y;if(x>b[2])b[2]=x;if(y>b[3])b[3]=y}p.closePath()}
+  land.addPath(p);t.c.forEach((v,i)=>tot[i]+=v);return {id:t.id,n:t.n,w:t.w,p:t.p,c:t.c,d:t.d,path:p,b}});
+ tot.sum=tot.reduce((a,b)=>a+b,0);
+ return cache[k]={meta:m,tracts:tr,land,tot,pos:new Uint16Array(db.buffer,0,m.n*2),cat:new Uint8Array(db.buffer,m.n*4,m.n)};
+}
+async function loadCity(k){
+ if(!CITIES[k])k='london';
+ const seq=++loadSeq;$('city').value=k;
+ const L=$('load');L.classList.remove('done');L.textContent=`正在載入${CITIES[k].n}…`;
+ try{
+  const d=await fetchCity(k);if(seq!==loadSeq)return;
+  city=k;C=CITIES[k];meta=d.meta;tracts=d.tracts;landPath=d.land;borderPath=d.land;TOT=d.tot;N=meta.n;POS=d.pos;CAT=d.cat;sel=null;$('info').style.display='none';
+  $('sub').textContent=`${C.yr}・${C.scope}・每一點代表 ${meta.per} 位居民・共 ${N.toLocaleString()} 點`;
+  $('note').textContent=(C.note?C.note+' ':'')+`統計單位為 ${C.unit}。`;
+  $('srcline').innerHTML=C.src;
+  renderLegend();
+  if(gl){try{
+   gl.bindBuffer(gl.ARRAY_BUFFER,B1);gl.bufferData(gl.ARRAY_BUFFER,POS,gl.STATIC_DRAW);
+   gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.UNSIGNED_SHORT,false,0,0);
+   gl.bindBuffer(gl.ARRAY_BUFFER,B2);gl.bufferData(gl.ARRAY_BUFFER,CAT,gl.STATIC_DRAW);
+   gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,1,gl.UNSIGNED_BYTE,false,0,0);
+   const err=gl.getError();if(err)throw new Error('WebGL error '+err);
+  }catch(e){console.warn('WebGL 上傳失敗，改用 2D',e);use2d()}}
+  resize();fit();goHome();
+  L.classList.add('done');draw();
+ }catch(err){L.textContent='資料載入失敗，請重新整理頁面。（'+(err&&err.message||err)+'）'}
+}
+const h0=location.hash.replace('#','');
+loadCity(CITIES[h0]?h0:'london');
+}
+</script>
+</body>
+</html>
