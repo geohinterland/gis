@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>澳洲城市族裔（祖籍）分佈互動地圖</title>
+<title>澳洲城市族裔（祖籍）分布互動地圖</title>
 <meta name="claude:search" content="以澳洲統計局 2021 年人口普查 G08 祖籍（ancestry）資料繪製的澳洲七大城市（雪梨、墨爾本、布里斯班、阿德雷德、伯斯、達爾文、坎培拉）點密度互動地圖，黑色底圖上每一點約代表 10 位居民，依祖籍族群上色。以下拉選單切換城市，可縮放、拖曳、開關各族群圖層，並點選 SA2 地區查看祖籍組成。類似族裔點地圖或 racial dot map。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -73,7 +73,7 @@ input[type=range]{flex:1;accent-color:#fff}
 
 <section class="panel" id="panel">
  <div style="display:flex;justify-content:space-between;gap:8px;align-items:start">
-  <h1>澳洲城市族裔分佈地圖</h1>
+  <h1>澳洲城市族裔分布地圖</h1>
   <button class="btn" id="toggle" aria-expanded="true">收合</button>
  </div>
  <div class="body">
@@ -86,7 +86,7 @@ input[type=range]{flex:1;accent-color:#fff}
   </div>
   <label class="sz">點的大小 <input type="range" id="size" min="0.5" max="3" step="0.1" value="1.2"></label>
   <p class="note"><b>注意：</b>澳洲普查沒有「族裔／種族」題目，這裡用的是「祖籍」（ancestry），每人最多可填兩項，且許多人只填「澳洲人」。若某人填了兩種祖籍，點會依比例分攤。普查表只單列 30 種祖籍，阿拉伯、亞述、尼泊爾、巴基斯坦、日本等都歸在「其他祖籍」。</p>
-  <p class="src">點擊族群可開關圖層；點擊地圖查看該地區（SA2，約 1–2 萬人）的祖籍組成。點位在各 SA1 小區（約 400 人）內隨機分佈，並非實際住址；未回答祖籍者（約 6%）未畫出。<br>資料：Australian Bureau of Statistics, 2021 Census General Community Profile 表 G08 Ancestry（SA1 層級）；邊界：ABS ASGS Edition 3 SA1 / SA2 2021（GDA2020）。© Commonwealth of Australia, CC BY 4.0。</p>
+  <p class="src">點擊族群可開關圖層；點擊地圖查看該地區（SA2，約 1–2 萬人）的祖籍組成。點位在各 SA1 小區（約 400 人）內隨機分布，並非實際住址；未回答祖籍者（約 6%）未畫出。<br>資料：Australian Bureau of Statistics, 2021 Census General Community Profile 表 G08 Ancestry（SA1 層級）；邊界：ABS ASGS Edition 3 SA1 / SA2 2021（GDA2020）。© Commonwealth of Australia, CC BY 4.0。</p>
   <div id="mode"></div>
  </div>
 </section>
