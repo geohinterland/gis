@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>世界城市族裔分佈互動地圖</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#000;color:#f2f2f2;font:15px/1.4 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+header{position:fixed;left:0;right:0;top:0;height:60px;display:flex;align-items:center;gap:14px;padding:0 16px;background:#0c0c0e;border-bottom:1px solid #2a2b30;z-index:10}
+header h1{font-size:18px;font-weight:900;margin:0;white-space:nowrap;letter-spacing:.02em}
+header label{display:flex;align-items:center;gap:8px;font-size:13px;color:#9a9ca3}
+header select{font:inherit;font-size:15px;font-weight:700;color:#f2f2f2;background:#1d1e23;border:1px solid #3a3b42;border-radius:9px;min-height:40px;padding:4px 10px;min-width:120px}
+header select:focus-visible{outline:2px solid #fff;outline-offset:1px}
+#note{font-size:12px;color:#9a9ca3;margin-left:auto;text-align:right;max-width:360px}
+iframe{position:fixed;left:0;right:0;bottom:0;top:60px;width:100%;height:calc(100% - 60px);border:0;background:#000}
+@media(max-width:760px){
+ header{height:auto;flex-wrap:wrap;padding:8px 10px;gap:8px}
+ header h1{width:100%;font-size:16px}
+ header label{flex:1}
+ header select{flex:1;min-width:0}
+ #note{display:none}
+ iframe{top:var(--hh,104px);height:calc(100% - var(--hh,104px))}
+}
+</style>
+</head>
+<body>
+<header id="hd">
+ <h1>世界城市族裔分佈地圖</h1>
+ <label>國家 <select id="country" aria-label="選擇國家"></select></label>
+ <label>城市 <select id="city" aria-label="選擇城市"></select></label>
+ <div id="note"></div>
+</header>
+<iframe id="frame" title="族裔分佈地圖"></iframe>
+<script>
+const COUNTRIES=[
+ {id:'us',n:'美國',note:'依族裔（種族）分類・2020 年美國人口普查',cities:[['nyc','紐約'],['la','洛杉磯'],['chi','芝加哥'],['hou','休士頓'],['phx','鳳凰城'],['phl','費城'],['sd','聖地牙哥'],['sf','舊金山'],['sea','西雅圖'],['den','丹佛'],['dc','華盛頓'],['bos','波士頓'],['det','底特律'],['mia','邁阿密']]},
+ {id:'uk',n:'英國',note:'依族裔分類・2021／2022 年英國人口普查',cities:[['london','倫敦'],['birmingham','伯明罕'],['manchester','曼徹斯特'],['liverpool','利物浦'],['glasgow','格拉斯哥'],['edinburgh','愛丁堡'],['belfast','貝爾法斯特']]},
+ {id:'au',n:'澳洲',note:'依祖籍分類（澳洲普查不統計族裔）・2021 年澳洲人口普查',cities:[['sydney','雪梨'],['melbourne','墨爾本'],['brisbane','布里斯班'],['adelaide','阿德雷德'],['perth','伯斯'],['darwin','達爾文'],['canberra','坎培拉']]},
+ {id:'nl',n:'荷蘭',note:'依移民出身背景分類（荷蘭不統計族裔）・荷蘭統計局 CBS',cities:[['amsterdam','阿姆斯特丹'],['rotterdam','鹿特丹'],['denhaag','海牙'],['utrecht','烏特勒支'],['eindhoven','埃因霍溫'],['groningen','格羅寧根'],['alkmaar','阿爾克馬爾']]},
+ {id:'de',n:'德國',note:'依國籍分類（德國不統計族裔）・2022 年德國人口普查',cities:[['berlin','柏林'],['hamburg','漢堡'],['muenchen','慕尼黑'],['frankfurt','法蘭克福'],['stuttgart','斯圖加特'],['duesseldorf','杜塞道夫'],['leipzig','萊比錫'],['dortmund','多特蒙德'],['bremen','不來梅'],['dresden','德勒斯登'],['hannover','漢諾威'],['kiel','基爾']]}
+];
+const $=id=>document.getElementById(id);
+const frame=$('frame'),selC=$('country'),selT=$('city');
+let cur=null;
+selC.innerHTML=COUNTRIES.map(c=>`<option value="${c.id}">${c.n}</option>`).join('');
+
+function fillCities(c){selT.innerHTML=c.cities.map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}
+
+// 隱藏各國地圖內原本的城市選單，改由上方選單控制
+const HIDE='#city,label[for="city"],label.city{display:none!important}';
+frame.addEventListener('load',()=>{
+ try{const d=frame.contentDocument;const s=d.createElement('style');s.textContent=HIDE;d.head.appendChild(s)}catch(e){}
+});
+
+function innerSelectCity(id,tries=0){
+ // 同一國家內切換城市：直接操作地圖頁內的選單
+ try{
+  const sel=frame.contentDocument&&frame.contentDocument.getElementById('city');
+  if(sel&&[...sel.options].some(o=>o.value===id)){sel.value=id;sel.dispatchEvent(new Event('change',{bubbles:true}));return}
+ }catch(e){}
+ if(tries<40)setTimeout(()=>innerSelectCity(id,tries+1),150);
+}
+
+function go(countryId,cityId,push){
+ const c=COUNTRIES.find(x=>x.id===countryId)||COUNTRIES[0];
+ if(!c.cities.some(x=>x[0]===cityId))cityId=c.cities[0][0];
+ if(cur!==c.id){fillCities(c);cur=c.id;frame.src=c.id+'/index.html#'+cityId}
+ else innerSelectCity(cityId);
+ selC.value=c.id;selT.value=cityId;$('note').textContent=c.note;
+ const h='#'+c.id+'/'+cityId;
+ if(location.hash!==h)try{history.replaceState(null,'',h)}catch(e){}
+ document.title=c.cities.find(x=>x[0]===cityId)[1]+'・'+c.n+'｜世界城市族裔分佈地圖';
+}
+selC.onchange=()=>go(selC.value,null);
+selT.onchange=()=>go(cur,selT.value);
+const [h0,h1]=location.hash.slice(1).split('/');
+go(h0||'us',h1);
+
+function fitHeader(){document.documentElement.style.setProperty('--hh',$('hd').offsetHeight+'px')}
+new ResizeObserver(fitHeader).observe($('hd'));
+</script>
+</body>
+</html>
