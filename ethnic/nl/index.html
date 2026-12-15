@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>荷蘭城市移民背景分佈互動地圖</title>
+<title>荷蘭城市移民背景分布互動地圖</title>
 <meta name="claude:search" content="以荷蘭統計局 CBS 2025 年鄰里（buurt）與郵遞區號資料繪製的荷蘭城市移民背景（herkomstland）點密度互動地圖，可用下拉選單切換阿姆斯特丹、鹿特丹、海牙、烏特勒支、埃因霍溫、格羅寧根、阿爾克馬爾。黑色底圖上每一點代表 2 或 5 位居民，依出身背景（荷蘭、歐洲、土耳其、摩洛哥、蘇利南、荷屬加勒比、印尼、其他非歐洲）上色，可開關圖層並點選鄰里查看組成。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -95,7 +95,7 @@ select option{background:#1b1c21;color:#f2f2f2}
    <button class="btn" id="none">全部隱藏</button>
   </div>
   <label class="sz">點的大小 <input type="range" id="size" min="0.5" max="3" step="0.1" value="1.2"></label>
-  <p class="src">點擊圖例可開關圖層；點擊地圖查看該鄰里的組成。點位在各鄰里內隨機分佈，並非實際住址，也可能落在鄰里內的運河或公園上。<br>荷蘭、歐洲、非歐洲三大類為各鄰里的實際統計；土耳其、摩洛哥等細項是用該鄰里最主要郵遞區號（PC4）的比例推估。<br>資料：CBS（荷蘭統計局）<a href="https://opendata.cbs.nl/statline/#/CBS/nl/dataset/86165NED" target="_blank" rel="noopener">Kerncijfers wijken en buurten 2025</a>、<a href="https://opendata.cbs.nl/statline/#/CBS/nl/dataset/85640NED" target="_blank" rel="noopener">Bevolking; herkomstland, PC4, 1 januari 2025</a>；邊界：CBS／Kadaster <a href="https://service.pdok.nl/cbs/wijkenbuurten/2025/wfs/v1_0?request=GetCapabilities&service=WFS" target="_blank" rel="noopener">Wijk- en buurtkaart 2025</a>（PDOK，CC BY 4.0）。</p>
+  <p class="src">點擊圖例可開關圖層；點擊地圖查看該鄰里的組成。點位在各鄰里內隨機分布，並非實際住址，也可能落在鄰里內的運河或公園上。<br>荷蘭、歐洲、非歐洲三大類為各鄰里的實際統計；土耳其、摩洛哥等細項是用該鄰里最主要郵遞區號（PC4）的比例推估。<br>資料：CBS（荷蘭統計局）<a href="https://opendata.cbs.nl/statline/#/CBS/nl/dataset/86165NED" target="_blank" rel="noopener">Kerncijfers wijken en buurten 2025</a>、<a href="https://opendata.cbs.nl/statline/#/CBS/nl/dataset/85640NED" target="_blank" rel="noopener">Bevolking; herkomstland, PC4, 1 januari 2025</a>；邊界：CBS／Kadaster <a href="https://service.pdok.nl/cbs/wijkenbuurten/2025/wfs/v1_0?request=GetCapabilities&service=WFS" target="_blank" rel="noopener">Wijk- en buurtkaart 2025</a>（PDOK，CC BY 4.0）。</p>
   <div id="mode"></div>
  </div>
 </section>
