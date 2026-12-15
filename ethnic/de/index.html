@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>德國 12 城外國籍居民分佈互動地圖</title>
+<title>德國 12 城外國籍居民分布互動地圖</title>
 <meta name="claude:search" content="以德國 2022 年人口普查 100 公尺格網資料繪製的點密度互動地圖，涵蓋柏林、漢堡、慕尼黑、法蘭克福等 12 個德國大城市，黑色底圖上每一點代表 5 位居民，依國籍上色：德國籍、歐盟、土耳其、前蘇聯、其他歐洲、歐洲以外。用下拉式選單切換城市，視野限縮在該城市範圍內，可點選地圖查看周邊 400 公尺的組成。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -74,7 +74,7 @@ summary{cursor:pointer;color:#d6d8dd;min-height:28px}
 
 <section class="panel" id="panel">
  <div style="display:flex;justify-content:space-between;gap:8px;align-items:start">
-  <h1>德國城市外國籍居民分佈</h1>
+  <h1>德國城市外國籍居民分布</h1>
   <button class="btn" id="toggle" aria-expanded="true">收合</button>
  </div>
  <label class="pick" for="city">選擇城市</label>
@@ -90,7 +90,7 @@ summary{cursor:pointer;color:#d6d8dd;min-height:28px}
   <label class="sz">點的大小 <input type="range" id="size" min="0.5" max="3" step="0.1" value="1.2"></label>
   <details><summary>本市主要外國國籍</summary><div class="top" id="topn"></div></details>
   <p class="note">德國不統計族裔，這張圖依「國籍」上色。已入籍德國的移民及其子女都算德國籍，所以實際的移民人口比圖上的外國籍更多。例如很多土耳其裔居民已是德國籍，不會顯示成紅點。</p>
-  <p class="src">點擊圖例可開關圖層；點擊地圖查看周邊 400 公尺範圍的組成。點位在每個 100 公尺格子內隨機分佈，並非實際住址。普查資料經隨機微調以保護隱私，小格子的數字不精確。<br>資料：Statistische Ämter des Bundes und der Länder，Zensus 2022〈Staatsangehörigkeit (Gruppen)〉與〈Staatsangehörigkeit nach ausgewählten Ländern〉100 m 格網（<a href="https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Bevoelkerung/Zensus2022/_publikationen.html" target="_blank" rel="noopener">來源</a>，dl-de/by-2-0），基準日 2022 年 5 月 15 日；城市邊界：© GeoBasis-DE / BKG，VG250（dl-de/by-2-0）。</p>
+  <p class="src">點擊圖例可開關圖層；點擊地圖查看周邊 400 公尺範圍的組成。點位在每個 100 公尺格子內隨機分布，並非實際住址。普查資料經隨機微調以保護隱私，小格子的數字不精確。<br>資料：Statistische Ämter des Bundes und der Länder，Zensus 2022〈Staatsangehörigkeit (Gruppen)〉與〈Staatsangehörigkeit nach ausgewählten Ländern〉100 m 格網（<a href="https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Bevoelkerung/Zensus2022/_publikationen.html" target="_blank" rel="noopener">來源</a>，dl-de/by-2-0），基準日 2022 年 5 月 15 日；城市邊界：© GeoBasis-DE / BKG，VG250（dl-de/by-2-0）。</p>
   <div id="mode"></div>
  </div>
 </section>
