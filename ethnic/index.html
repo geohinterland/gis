@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>世界城市族裔分佈互動地圖</title>
+<title>世界城市族裔分布互動地圖</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -27,12 +27,12 @@ iframe{position:fixed;left:0;right:0;bottom:0;top:60px;width:100%;height:calc(10
 </head>
 <body>
 <header id="hd">
- <h1>世界城市族裔分佈地圖</h1>
+ <h1>世界城市族裔分布地圖</h1>
  <label>國家 <select id="country" aria-label="選擇國家"></select></label>
  <label>城市 <select id="city" aria-label="選擇城市"></select></label>
  <div id="note"></div>
 </header>
-<iframe id="frame" title="族裔分佈地圖"></iframe>
+<iframe id="frame" title="族裔分布地圖"></iframe>
 <script>
 const COUNTRIES=[
  {id:'us',n:'美國',note:'左：族裔（2020 年美國人口普查）・右：所得（ACS 2020–2024）',cities:[['nyc','紐約'],['la','洛杉磯'],['chi','芝加哥'],['hou','休士頓'],['phx','鳳凰城'],['phl','費城'],['sd','聖地牙哥'],['sf','舊金山'],['sea','西雅圖'],['den','丹佛'],['dc','華盛頓'],['bos','波士頓'],['det','底特律'],['mia','邁阿密']]},
@@ -71,7 +71,7 @@ function go(countryId,cityId,push){
  selC.value=c.id;selT.value=cityId;$('note').textContent=c.note;
  const h='#'+c.id+'/'+cityId;
  if(location.hash!==h)try{history.replaceState(null,'',h)}catch(e){}
- document.title=c.cities.find(x=>x[0]===cityId)[1]+'・'+c.n+'｜世界城市族裔分佈地圖';
+ document.title=c.cities.find(x=>x[0]===cityId)[1]+'・'+c.n+'｜世界城市族裔分布地圖';
 }
 selC.onchange=()=>go(selC.value,null);
 selT.onchange=()=>go(cur,selT.value);
