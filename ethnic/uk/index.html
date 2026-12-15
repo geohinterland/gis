@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>英國城市族裔分佈互動地圖</title>
+<title>英國城市族裔分布互動地圖</title>
 <meta name="claude:search" content="以英國 2021／2022 年人口普查族裔資料繪製的城市族裔點密度互動地圖，可用下拉選單切換倫敦、伯明罕、曼徹斯特、利物浦、格拉斯哥、愛丁堡、貝爾法斯特。黑色底圖上每一點代表 5 或 10 位居民，依族裔上色，可縮放、開關族裔圖層並點選小區查看人口組成。類似族裔點地圖或 racial dot map。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -71,7 +71,7 @@ select option{background:#1b1c21;color:#f2f2f2}
 
 <section class="panel" id="panel">
  <div style="display:flex;justify-content:space-between;gap:8px;align-items:start">
-  <h1>英國城市族裔分佈地圖</h1>
+  <h1>英國城市族裔分布地圖</h1>
   <button class="btn" id="toggle" aria-expanded="true">收合</button>
  </div>
  <label for="city" class="sub" style="display:block;margin:4px 0 2px">選擇城市</label>
@@ -92,7 +92,7 @@ select option{background:#1b1c21;color:#f2f2f2}
    <button class="btn" id="none">全部隱藏</button>
   </div>
   <label class="sz">點的大小 <input type="range" id="size" min="0.5" max="3" step="0.1" value="1.2"></label>
-  <p class="src"><span id="note"></span>點擊族裔可開關圖層；點擊地圖查看該小區的人口組成與細項族裔。點位在各小區內隨機分佈，並非實際住址。族裔為居民自行申報。<br><span id="srcline"></span></p>
+  <p class="src"><span id="note"></span>點擊族裔可開關圖層；點擊地圖查看該小區的人口組成與細項族裔。點位在各小區內隨機分布，並非實際住址。族裔為居民自行申報。<br><span id="srcline"></span></p>
   <div id="mode"></div>
  </div>
 </section>
