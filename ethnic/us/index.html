@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>美國城市族裔分佈互動地圖</title>
-<meta name="claude:search" content="以 2020 年美國人口普查資料繪製的美國 14 個大城市族裔點密度互動地圖，黑色底圖上每一點代表 10 位居民，依族裔上色。用下拉選單切換城市，可以縮放、拖曳、開關各族裔圖層，並點選普查區查看人口組成。類似族裔點地圖或 racial dot map。">
+<title>美國城市族裔與所得互動地圖</title>
+<meta name="claude:search" content="以 2020 年美國人口普查資料繪製的美國 14 個大城市族裔點密度互動地圖，黑色底圖上每一點代表 10 位居民，依族裔上色。右側並排顯示各普查區的人均所得或家戶所得中位數分級地圖，兩圖同步縮放。用下拉選單切換城市，可開關族裔圖層並點選普查區查看族裔組成與所得。類似族裔點地圖或 racial dot map。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -12,10 +12,23 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow:hidden}
-#map{position:fixed;inset:0;touch-action:none;cursor:grab}
-#map.drag{cursor:grabbing}
-#map canvas{position:absolute;inset:0;width:100%;height:100%}
-.panel{position:fixed;left:16px;top:16px;width:320px;max-height:calc(100vh - 32px);overflow:auto;max-width:calc(100vw - 32px);background:var(--panel);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;padding:18px 18px 14px;z-index:2}
+#map{position:fixed;top:0;bottom:0;right:0;left:340px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px;background:#2a2b30}
+.pane{position:relative;overflow:hidden;background:#000;touch-action:none;cursor:grab}
+.pane.drag{cursor:grabbing}
+.pane canvas{position:absolute;inset:0;width:100%;height:100%}
+.tag{position:absolute;left:12px;top:10px;z-index:1;font-weight:900;font-size:15px;padding:4px 10px;border-radius:8px;background:rgba(0,0,0,.7);pointer-events:none}
+h3{font-size:15px;margin:18px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg .btn[aria-pressed=true]{background:#f2f2f2;color:#000;font-weight:700}
+.scale{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin-top:10px}
+.scale i{height:12px;border-radius:2px}
+.scale span{font-size:11px;color:var(--mute);text-align:center;white-space:nowrap}
+.rbar{display:grid;grid-template-columns:52px minmax(0,1fr) 62px;gap:8px;align-items:center;font-size:13px;margin:5px 0}
+.rbar .t{height:10px;background:#ffffff14;border-radius:3px;overflow:hidden}
+.rbar .t i{display:block;height:100%}
+.rbar .v{text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:12px;color:var(--mute);margin:6px 0 0}
+.panel{position:fixed;left:0;top:0;bottom:0;width:340px;overflow:auto;background:#0c0c0e;border-right:1px solid var(--line);padding:18px 18px 14px;z-index:2}
 h1{font-size:26px;line-height:1.15;margin:0 0 6px;font-weight:900;letter-spacing:.02em}
 .sub{color:var(--mute);font-size:13px;margin:0 0 14px}
 .legend{display:grid;gap:6px;margin:0;padding:0;list-style:none}
@@ -41,7 +54,7 @@ input[type=range]{flex:1;accent-color:#fff}
 #load.busy{background:rgba(0,0,0,.55)}
 .zoom{position:fixed;right:16px;top:16px;display:grid;gap:6px;z-index:2}
 .zoom .btn{width:44px;height:44px;display:grid;place-items:center;font-size:20px;background:var(--panel);padding:0}
-#info{position:fixed;right:16px;bottom:16px;width:290px;max-width:calc(100vw - 32px);background:var(--panel);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;padding:14px 16px;z-index:2;display:none}
+#info{position:fixed;right:16px;bottom:16px;width:300px;max-width:calc(100vw - 32px);background:var(--panel);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;padding:14px 16px;z-index:2;display:none}
 #info h2{font-size:18px;margin:0;line-height:1.25}
 #info .meta{color:var(--mute);font-size:12px;margin:2px 0 10px}
 #info .r{display:grid;grid-template-columns:64px minmax(0,1fr) 48px;gap:8px;align-items:center;font-size:13px;margin:4px 0}
@@ -50,13 +63,17 @@ input[type=range]{flex:1;accent-color:#fff}
 #info .v{text-align:right;font-variant-numeric:tabular-nums}
 #load{position:fixed;inset:0;display:grid;place-items:center;z-index:5;background:#000;color:var(--mute);font-size:14px;transition:opacity .4s}
 #load.done{opacity:0;pointer-events:none}
-@media(max-width:640px){
- .panel{left:10px;top:10px;padding:12px 14px;width:calc(100vw - 80px)}
+@media(max-width:999px){
+ #map{left:0;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+ .panel{left:10px;top:10px;bottom:auto;max-height:calc(100% - 20px);border:1px solid var(--line);border-radius:14px;background:var(--panel);backdrop-filter:blur(8px);padding:12px 14px;width:min(340px,calc(100vw - 80px))}
+ .tag{left:auto;right:64px}
  h1{font-size:20px}
  .panel.min .body{display:none}
  .city{margin-bottom:0}
  #toggle{display:inline-grid}
  .zoom{right:10px;top:10px}
+}
+@media(max-width:640px){
  #info{left:10px;right:10px;bottom:10px;width:auto;max-width:none}
 }
 @media(prefers-reduced-motion:reduce){#load{transition:none}}
@@ -64,11 +81,11 @@ input[type=range]{flex:1;accent-color:#fff}
 </head>
 <body>
 <div id="load">正在載入人口點…</div>
-<div id="map"><canvas id="base"></canvas><canvas id="gl"></canvas><canvas id="top"></canvas></div>
+<div id="map"><div class="pane" id="paneE"><span class="tag">族裔分佈</span><canvas id="base"></canvas><canvas id="gl"></canvas><canvas id="top"></canvas></div><div class="pane" id="paneI"><span class="tag" id="itag">人均所得</span><canvas id="inc"></canvas></div></div>
 
 <section class="panel" id="panel">
  <div style="display:flex;justify-content:space-between;gap:8px;align-items:start">
-  <h1>美國城市族裔分佈地圖</h1>
+  <h1>美國城市族裔與所得地圖</h1>
   <button class="btn" id="toggle" aria-expanded="true">收合</button>
  </div>
  <label class="city"><span>城市</span><select id="city" aria-label="選擇城市"></select></label>
@@ -80,7 +97,14 @@ input[type=range]{flex:1;accent-color:#fff}
    <button class="btn" id="none">全部隱藏</button>
   </div>
   <label class="sz">點的大小 <input type="range" id="size" min="0.5" max="3" step="0.1" value="1.2"></label>
-  <p class="src">點擊族裔可開關圖層；點擊地圖查看該普查區人口組成。點位在各普查街區內隨機分佈，並非實際住址。<br>資料：<a href="https://www.census.gov/programs-surveys/decennial-census/about/rdo/summary-files.html" target="_blank" rel="noopener">U.S. Census Bureau 2020 Census（P.L. 94-171）</a>街區資料與 2020 普查區邊界；紐約社區名稱取自 <a href="https://github.com/thecityny/2023_05_know-your-district-data" target="_blank" rel="noopener">THE CITY</a>。</p>
+  <h3>所得地圖（右側）</h3>
+  <div class="seg" id="mode"><button class="btn" data-m="pc" aria-pressed="true">人均所得</button><button class="btn" data-m="mh" aria-pressed="false">家戶所得中位數</button></div>
+  <div class="scale" id="scale"></div>
+  <p class="note" id="snote"></p>
+  <h3>全市各族裔人均所得</h3>
+  <div id="rinc"></div>
+  <p class="note">美國社區調查（ACS）2020–2024 五年估計，單位：美元／年。白人為非拉丁裔白人；拉丁裔可為任何種族。</p>
+  <p class="src">左右兩張地圖同步縮放與移動。點擊族裔可開關圖層；點擊任一張地圖可查看該普查區的族裔組成與所得。點位在各普查街區內隨機分佈，並非實際住址。<br>資料：<a href="https://www.census.gov/programs-surveys/decennial-census/about/rdo/summary-files.html" target="_blank" rel="noopener">U.S. Census Bureau 2020 Census（P.L. 94-171）</a>街區資料與 2020 普查區邊界；所得：<a href="https://www.census.gov/programs-surveys/acs/data/summary-file.html" target="_blank" rel="noopener">ACS 2020–2024 五年估計</a>表 B19301、B19013；紐約社區名稱取自 <a href="https://github.com/thecityny/2023_05_know-your-district-data" target="_blank" rel="noopener">THE CITY</a>。</p>
  </div>
 </section>
 
@@ -108,13 +132,80 @@ const LABELS={nyc:[
  ['哈林區',-73.945,40.810,1],['華盛頓高地',-73.937,40.848,1],['華埠',-73.997,40.716,1],['法拉盛',-73.830,40.760,1],['傑克森高地',-73.884,40.755,1],
  ['貝德福德-史岱文森',-73.941,40.686,1],['日落公園',-74.012,40.646,1],['博羅公園',-73.994,40.634,1],['皇冠高地',-73.943,40.669,1],['上東城',-73.958,40.773,1],
  ['威廉斯堡',-73.957,40.711,1],['艾姆赫斯特',-73.882,40.737,1],['牙買加',-73.794,40.702,1],['南布朗克斯',-73.915,40.815,1],['班森赫斯特',-73.995,40.604,1],['布萊頓海灘',-73.961,40.578,1],['上西城',-73.977,40.787,1]
-]};
+],
+la:[
+ ['市中心',-118.250,34.045,0],['好萊塢',-118.330,34.098,0],['聖費爾南多谷',-118.470,34.205,0],['南洛杉磯',-118.290,33.975,0],['西洛杉磯',-118.445,34.045,0],['聖佩德羅',-118.292,33.736,0],
+ ['韓國城',-118.300,34.060,1],['華埠',-118.238,34.063,1],['博伊爾高地',-118.205,34.033,1],['瓦茨',-118.243,33.942,1],['威尼斯',-118.470,33.990,1],['銀湖',-118.270,34.087,1],['范奈斯',-118.449,34.186,1],['北好萊塢',-118.379,34.172,1],['帕柯馬',-118.411,34.256,1],['萊默特公園',-118.333,34.000,1],['威爾明頓',-118.262,33.785,1]
+],
+chi:[
+ ['市中心（環區）',-87.630,41.881,0],['北區',-87.655,41.940,0],['西區',-87.720,41.880,0],['南區',-87.625,41.790,0],['遠南區',-87.620,41.700,0],['西南區',-87.720,41.800,0],['西北區',-87.780,41.950,0],
+ ['林肯公園',-87.645,41.922,1],['湖景',-87.656,41.943,1],['中國城',-87.632,41.852,1],['皮爾森',-87.665,41.857,1],['小村',-87.712,41.844,1],['海德公園',-87.593,41.794,1],['奧斯汀',-87.765,41.895,1],['恩格爾伍德',-87.645,41.778,1],['阿普頓',-87.660,41.966,1],['羅傑斯公園',-87.670,42.009,1],['西拉森',-87.677,41.890,1]
+],
+hou:[
+ ['市中心',-95.369,29.758,0],['北休士頓',-95.420,29.900,0],['西南區',-95.530,29.680,0],['東區',-95.300,29.760,0],['能源走廊',-95.620,29.780,0],['南休士頓',-95.380,29.640,0],['金伍德',-95.230,30.050,0],
+ ['蒙特羅斯',-95.390,29.745,1],['第三區',-95.360,29.730,1],['第五區',-95.355,29.770,1],['百利大道（亞洲城）',-95.560,29.705,1],['加爾夫頓',-95.590,29.720,1],['海茨',-95.398,29.790,1],['河濱橡樹',-95.420,29.755,1],['休士頓醫學中心',-95.400,29.708,1],['馬格諾利亞公園',-95.290,29.740,1],['亞利夫',-95.590,29.700,1]
+],
+phx:[
+ ['市中心',-112.074,33.448,0],['中城',-112.074,33.490,0],['南山',-112.070,33.360,0],['馬里維爾',-112.240,33.490,0],['北山',-112.050,33.640,0],['天堂谷',-112.010,33.620,0],['鳳凰城北區',-112.100,33.830,0],
+ ['阿卡迪亞',-111.955,33.505,1],['埃斯特拉',-112.210,33.420,1],['拉文',-112.170,33.460,1],['阿哈圖基',-111.990,33.320,1],['德瑟特維尤',-111.990,33.700,1]
+],
+phl:[
+ ['中城',-75.165,39.952,0],['北費城',-75.155,39.990,0],['西費城',-75.220,39.960,0],['南費城',-75.170,39.920,0],['東北費城',-75.050,40.060,0],['西南費城',-75.230,39.925,0],['日耳曼敦',-75.175,40.035,0],
+ ['中國城',-75.155,39.955,1],['肯辛頓',-75.120,39.990,1],['菲什敦',-75.133,39.970,1],['大學城',-75.195,39.952,1],['栗樹山',-75.208,40.075,1],['奧尼',-75.110,40.035,1],['馬納揚克',-75.225,40.025,1],['亨廷頓公園',-75.120,40.005,1],['義大利市場',-75.158,39.938,1]
+],
+sd:[
+ ['市中心',-117.162,32.715,0],['蘭喬伯納多',-117.070,33.020,0],['東南聖地牙哥',-117.080,32.700,0],['中城區',-117.120,32.750,0],['米拉梅薩',-117.135,32.915,0],['聖伊西德羅',-117.040,32.560,0],['拉荷亞',-117.272,32.840,0],
+ ['巴里奧洛根',-117.143,32.697,1],['城市高地',-117.130,32.748,1],['希爾克雷斯特',-117.163,32.748,1],['北公園',-117.130,32.742,1],['太平洋海灘',-117.235,32.797,1],['克萊爾蒙特',-117.190,32.830,1],['卡梅爾谷',-117.205,32.935,1],['天堂山',-117.050,32.690,1],['林肯公園',-117.085,32.716,1]
+],
+sf:[
+ ['市中心',-122.405,37.788,0],['日落區',-122.490,37.750,0],['列治文區',-122.480,37.780,0],['米慎區',-122.418,37.760,0],['灣景-獵人角',-122.385,37.730,0],['埃克塞爾西爾',-122.440,37.715,0],
+ ['華埠',-122.407,37.795,1],['北灘',-122.410,37.803,1],['田德隆',-122.415,37.784,1],['卡斯楚',-122.435,37.762,1],['海特-艾許伯里',-122.447,37.770,1],['太平洋高地',-122.436,37.792,1],['訪谷',-122.410,37.715,1],['伯納爾高地',-122.415,37.740,1],['西城',-122.433,37.782,1],['南市場',-122.400,37.778,1]
+],
+sea:[
+ ['市中心',-122.335,47.607,0],['國際區',-122.325,47.598,1],['國會山',-122.320,47.625,0],['巴拉德',-122.385,47.668,0],['大學區',-122.310,47.663,0],['雷尼爾谷',-122.285,47.550,0],['西西雅圖',-122.385,47.565,0],['北西雅圖',-122.320,47.715,0],
+ ['弗里蒙特',-122.350,47.652,1],['中央區',-122.300,47.608,1],['比肯山',-122.310,47.570,1],['喬治城',-122.320,47.545,1],['德爾里奇',-122.360,47.530,1],['北門',-122.325,47.708,1],['安妮女王',-122.357,47.637,1],['哥倫比亞城',-122.288,47.560,1]
+],
+den:[
+ ['市中心',-104.990,39.745,0],['東丹佛',-104.920,39.745,0],['西丹佛',-105.040,39.735,0],['西南丹佛',-105.040,39.665,0],['東北丹佛',-104.780,39.790,0],['蒙特貝洛',-104.840,39.790,0],
+ ['五點區',-104.980,39.758,1],['國會山',-104.975,39.733,1],['高地',-105.015,39.762,1],['華盛頓公園',-104.968,39.700,1],['韋斯特伍德',-105.040,39.705,1],['斯泰普頓（中央公園）',-104.880,39.765,1],['格洛布維爾',-104.990,39.785,1],['魯比山',-105.000,39.685,1]
+],
+dc:[
+ ['國家廣場',-77.030,38.890,0],['西北區',-77.050,38.940,0],['東北區',-76.990,38.920,0],['東南區',-76.990,38.870,0],['安那考斯迪亞河以東',-76.960,38.860,0],['國會山',-77.000,38.888,1],
+ ['喬治城',-77.065,38.908,1],['杜邦圓環',-77.043,38.910,1],['亞當斯摩根',-77.042,38.922,1],['哥倫比亞高地',-77.030,38.928,1],['肖區',-77.022,38.912,1],['中國城',-77.022,38.900,1],['安那考斯迪亞',-76.988,38.862,1],['布萊特伍德',-77.025,38.958,1],['海軍造船廠',-77.000,38.876,1],['布魯克蘭',-76.985,38.933,1]
+],
+bos:[
+ ['市中心',-71.060,42.358,0],['南波士頓',-71.045,42.335,0],['東波士頓',-71.030,42.375,0],['羅克斯伯里',-71.085,42.318,0],['多徹斯特',-71.065,42.300,0],['奧斯頓-布萊頓',-71.150,42.352,0],['海德公園',-71.125,42.258,0],
+ ['華埠',-71.062,42.350,1],['後灣',-71.083,42.350,1],['南端',-71.073,42.340,1],['查爾斯敦',-71.063,42.378,1],['牙買加平原',-71.115,42.310,1],['馬塔潘',-71.090,42.272,1],['羅斯林代爾',-71.130,42.285,1],['北端',-71.055,42.365,1],['芬威',-71.098,42.343,1]
+],
+det:[
+ ['市中心',-83.047,42.332,0],['西南底特律',-83.110,42.305,0],['東區',-82.980,42.390,0],['西區',-83.170,42.380,0],['北區',-83.080,42.420,0],['漢特拉姆克',-83.050,42.395,0],
+ ['中城',-83.065,42.350,1],['科克敦',-83.068,42.330,1],['墨西哥城',-83.090,42.320,1],['新中心',-83.075,42.368,1],['布拉什公園',-83.055,42.345,1],['印第安村',-82.995,42.355,1],['布萊特穆爾',-83.245,42.420,1],['格里克',-83.270,42.393,1]
+],
+mia:[
+ ['市中心',-80.193,25.774,0],['小哈瓦那',-80.220,25.768,0],['小海地',-80.193,25.830,0],['椰林',-80.240,25.728,0],['阿拉帕塔',-80.215,25.795,0],['布里克爾',-80.193,25.760,1],
+ ['溫伍德',-80.200,25.802,1],['設計區',-80.192,25.814,1],['自由城',-80.212,25.840,1],['弗拉格勒',-80.250,25.775,1],['小河',-80.185,25.848,1],['奧弗頓',-80.200,25.790,1]
+]
+};
 const $=id=>document.getElementById(id);
-const map=$('map'),base=$('base'),top=$('top');let glc=$('gl');
+const map=$('map'),paneE=$('paneE'),paneI=$('paneI'),base=$('base'),top=$('top'),inc=$('inc');let glc=$('gl');const ictx=inc.getContext('2d');
 const bctx=base.getContext('2d'),tctx=top.getContext('2d');
 let gl=glc.getContext('webgl',{antialias:false,premultipliedAlpha:false});
 let W=0,H=0,DPR=1,cx=32768,cy=32768,s=0.01,s0=0.01,meta=null,tracts=[],landPath=null,borderPath=null,sel=null,N=0;
-const vis=[1,1,1,1,1,1];let dotSize=1.2;
+const vis=[1,1,1,1,1,1];let dotSize=1.2,mode='pc';
+const PAL=['#4b2a7a','#3f4a8a','#31688e','#21918c','#35b779','#90d743','#fde725'];
+const BRK={pc:[20000,30000,40000,50000,65000,85000],mh:[35000,50000,75000,100000,125000,175000]};
+const MODEN={pc:'人均所得',mh:'家戶所得中位數'};
+const wan=v=>(v/10000).toFixed(v%10000?1:0).replace(/\.0$/,'')+'萬';
+function icol(v){if(v==null)return null;const b=BRK[mode];let i=0;while(i<b.length&&v>=b[i])i++;return PAL[i]}
+function renderScale(){const b=BRK[mode];
+ $('scale').innerHTML=PAL.map(c=>`<i style="background:${c}"></i>`).join('')+PAL.map((c,i)=>`<span>${i?(i<6?wan(b[i-1]):'≥'+wan(b[5])):'<'+wan(b[0])}</span>`).join('');
+ $('snote').textContent=MODEN[mode]+'（美元／年），依普查區著色；灰色為人口太少、無估計值的地區。';
+ $('itag').textContent=MODEN[mode];
+ document.querySelectorAll('#mode .btn').forEach(x=>x.setAttribute('aria-pressed',x.dataset.m===mode));}
+function renderRinc(){const r=meta.inc;const rows=[['全市',r.pc,'#f2f2f2'],['白人',r.white,CATS[0].c],['拉丁裔',r.hisp,CATS[1].c],['非裔',r.black,CATS[2].c],['亞裔',r.asian,CATS[3].c]];
+ const mx=Math.max(...rows.map(x=>x[1]||0))||1;
+ $('rinc').innerHTML=rows.map(([n,v,c])=>`<div class="rbar"><span>${n}</span><span class="t"><i style="width:${((v||0)/mx*100).toFixed(1)}%;background:${c}"></i></span><span class="v">${v!=null?'$'+v.toLocaleString():'—'}</span></div>`).join('');}
+renderScale();
 
 function hex(h){return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255)}
 function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -146,12 +237,12 @@ if(!gl)use2d();
 function use2d(){gl=null;const c=document.createElement('canvas');c.id='gl';glc.replaceWith(c);glc=c;dctx=c.getContext('2d');glc.width=Math.round(W*DPR);glc.height=Math.round(H*DPR)}
 
 let MX=65535,MY=65535,cityId='';
-function fitS(){return Math.min((W>700?W-372:W)/MX,(H-(W>700?0:60))/MY)*.94}
+function fitS(){return Math.min(W/MX,H/MY)*.94}
 function clamp(){s=Math.max(s0,Math.min(s0*150,s));cx=Math.max(0,Math.min(MX,cx));cy=Math.max(0,Math.min(MY,cy))}
-function goHome(){s=s0;cx=MX/2-(W>700?180/s:0);cy=MY/2-(W>700?0:30/s)}
+function goHome(){s=s0;cx=MX/2;cy=MY/2}
 function resize(){
- DPR=Math.min(window.devicePixelRatio||1,2);W=map.clientWidth;H=map.clientHeight;
- for(const c of [base,glc,top]){c.width=Math.round(W*DPR);c.height=Math.round(H*DPR)}
+ DPR=Math.min(window.devicePixelRatio||1,2);W=paneE.clientWidth;H=paneE.clientHeight;
+ for(const c of [base,glc,top,inc]){c.width=Math.round(W*DPR);c.height=Math.round(H*DPR)}
  if(gl)gl.viewport(0,0,glc.width,glc.height);
  const home=s===s0;s0=fitS();if(home)goHome();clamp();draw();
 }
@@ -182,39 +273,55 @@ function frame(){
    for(let yy=y;yy<y+r;yy++){let o=(yy*cw+x)*4;for(let xx=0;xx<r;xx++,o+=4){d[o]=col[0];d[o+1]=col[1];d[o+2]=col[2];d[o+3]=al}}}
   dctx.putImageData(img,0,0);
  }
+ drawInc();
  // overlay
  tctx.setTransform(1,0,0,1,0,0);tctx.clearRect(0,0,top.width,top.height);
  if(sel){const k=s*DPR;tctx.setTransform(k,0,0,k,(W/2-cx*s)*DPR,(H/2-cy*s)*DPR);tctx.strokeStyle='#fff';tctx.lineWidth=2/s;tctx.stroke(sel.path)}
- if(meta){
-  tctx.setTransform(DPR,0,0,DPR,0,0);tctx.textAlign='center';tctx.textBaseline='middle';
-  const z=s/s0;
-  for(const [t,lon,lat,lv] of (LABELS[meta.id]||[])){
-   if(lv===1&&z<2.2)continue;if(lv===0&&z>5)continue;
-   const [u,v]=proj(lon,lat);const x=(u-cx)*s+W/2,y=(v-cy)*s+H/2;
-   if(x<-80||y<-20||x>W+80||y>H+20)continue;
-   tctx.font=lv?'700 13px "Noto Sans TC",sans-serif':'900 18px "Noto Sans TC",sans-serif';
-   tctx.lineWidth=4;tctx.strokeStyle='rgba(0,0,0,.85)';tctx.strokeText(t,x,y);
-   tctx.fillStyle=lv?'rgba(255,255,255,.85)':'rgba(255,255,255,.95)';tctx.fillText(t,x,y);
-  }
+ drawLabels(tctx);
+}
+function drawLabels(ctx){
+ if(!meta)return;ctx.setTransform(DPR,0,0,DPR,0,0);ctx.textAlign='center';ctx.textBaseline='middle';
+ const z=s/s0;
+ for(const [t,lon,lat,lv] of (LABELS[meta.id]||[])){
+  if(lv===1&&z<2.2)continue;if(lv===0&&z>5)continue;
+  const [u,v]=proj(lon,lat);const x=(u-cx)*s+W/2,y=(v-cy)*s+H/2;
+  if(x<-80||y<-20||x>W+80||y>H+20)continue;
+  ctx.font=lv?'700 13px "Noto Sans TC",sans-serif':'900 18px "Noto Sans TC",sans-serif';
+  ctx.lineWidth=4;ctx.strokeStyle='rgba(0,0,0,.85)';ctx.strokeText(t,x,y);
+  ctx.fillStyle=lv?'rgba(255,255,255,.85)':'rgba(255,255,255,.95)';ctx.fillText(t,x,y);
  }
+}
+function drawInc(){
+ ictx.setTransform(1,0,0,1,0,0);ictx.fillStyle='#000';ictx.fillRect(0,0,inc.width,inc.height);
+ if(!landPath)return;
+ const k=s*DPR;ictx.setTransform(k,0,0,k,(W/2-cx*s)*DPR,(H/2-cy*s)*DPR);
+ ictx.fillStyle='#2a2b30';ictx.fill(landPath,'evenodd');
+ for(const t of tracts){const c=icol(t[mode]);if(!c)continue;ictx.fillStyle=c;ictx.fill(t.path,'evenodd')}
+ ictx.strokeStyle='rgba(0,0,0,.55)';ictx.lineWidth=(s/s0>2.5?1:.5)/s;ictx.stroke(borderPath);
+ if(sel){ictx.strokeStyle='#fff';ictx.lineWidth=2.5/s;ictx.stroke(sel.path)}
+ drawLabels(ictx);
 }
 function proj(lon,lat){const [Wl,,,Nl]=meta.bbox;return [(lon-Wl)*meta.k*meta.sc,(Nl-lat)*meta.sc]}
 
 // interaction
 const ptrs=new Map();let moved=0,pinch0=null;
 function zoomAt(f,x,y){const ns=Math.max(s0,Math.min(s0*150,s*f));f=ns/s;cx+=(x-W/2)/s*(1-1/f);cy+=(y-H/2)/s*(1-1/f);s=ns;clamp();draw()}
-map.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*(e.deltaMode?0.05:0.0018)),e.offsetX,e.offsetY)},{passive:false});
-map.addEventListener('pointerdown',e=>{map.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.offsetX,y:e.offsetY});moved=0;map.classList.add('drag');if(ptrs.size===2)pinch0=null});
-map.addEventListener('pointermove',e=>{
- const p=ptrs.get(e.pointerId);if(!p)return;
- if(ptrs.size===1){const dx=e.offsetX-p.x,dy=e.offsetY-p.y;moved+=Math.abs(dx)+Math.abs(dy);cx-=dx/s;cy-=dy/s;clamp();draw()}
- p.x=e.offsetX;p.y=e.offsetY;
+const rel=e=>{const r=e.currentTarget.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}};
+for(const pane of [paneE,paneI]){
+pane.addEventListener('wheel',e=>{e.preventDefault();const q=rel(e);zoomAt(Math.exp(-e.deltaY*(e.deltaMode?0.05:0.0018)),q.x,q.y)},{passive:false});
+pane.addEventListener('pointerdown',e=>{pane.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,rel(e));moved=0;pane.classList.add('drag');if(ptrs.size===2)pinch0=null});
+pane.addEventListener('pointermove',e=>{
+ const p=ptrs.get(e.pointerId);if(!p)return;const q=rel(e);
+ if(ptrs.size===1){const dx=q.x-p.x,dy=q.y-p.y;moved+=Math.abs(dx)+Math.abs(dy);cx-=dx/s;cy-=dy/s;clamp();draw()}
+ p.x=q.x;p.y=q.y;
  if(ptrs.size===2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
   if(pinch0){zoomAt(d/pinch0.d,mx,my);cx-=(mx-pinch0.x)/s;cy-=(my-pinch0.y)/s}pinch0={d,x:mx,y:my};moved=99}
 });
-function up(e){if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);pinch0=null;if(!ptrs.size){map.classList.remove('drag');if(moved<6&&e.type==='pointerup')pick(e.offsetX,e.offsetY)}}
-map.addEventListener('pointerup',up);map.addEventListener('pointercancel',up);
-map.addEventListener('dblclick',e=>zoomAt(2,e.offsetX,e.offsetY));
+const up=e=>{if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);pinch0=null;if(!ptrs.size){pane.classList.remove('drag');if(moved<6&&e.type==='pointerup'){const q=rel(e);pick(q.x,q.y)}}};
+pane.addEventListener('pointerup',up);pane.addEventListener('pointercancel',up);
+pane.addEventListener('dblclick',e=>{const q=rel(e);zoomAt(2,q.x,q.y)});
+}
+$('mode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;renderScale();if(sel)pick(null);draw()});
 $('zin').onclick=()=>zoomAt(1.6,W/2,H/2);$('zout').onclick=()=>zoomAt(1/1.6,W/2,H/2);
 $('zreset').onclick=()=>{goHome();draw()};
 $('legend').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;vis[i]=vis[i]?0:1;b.setAttribute('aria-pressed',!!vis[i]);draw()});
@@ -222,18 +329,20 @@ $('all').onclick=()=>{vis.fill(1);document.querySelectorAll('#legend button').fo
 $('none').onclick=()=>{vis.fill(0);document.querySelectorAll('#legend button').forEach(b=>b.setAttribute('aria-pressed','false'));draw()};
 $('size').oninput=e=>{dotSize=+e.target.value;draw()};
 $('toggle').onclick=()=>{const p=$('panel');const m=p.classList.toggle('min');$('toggle').textContent=m?'圖例':'收合';$('toggle').setAttribute('aria-expanded',!m)};
-if(matchMedia('(max-width:640px)').matches)$('toggle').click();
-new ResizeObserver(resize).observe(map);
+if(matchMedia('(max-width:999px)').matches)$('toggle').click();
+new ResizeObserver(resize).observe(paneE);
 
 const hit=document.createElement('canvas').getContext('2d');
 function pick(x,y){
- const u=(x-W/2)/s+cx,v=(y-H/2)/s+cy;sel=null;
- for(const t of tracts){if(u<t.b[0]||u>t.b[2]||v<t.b[1]||v>t.b[3])continue;if(hit.isPointInPath(t.path,u,v,'evenodd')){sel=t;break}}
+ if(x!==null){const u=(x-W/2)/s+cx,v=(y-H/2)/s+cy;sel=null;
+ for(const t of tracts){if(u<t.b[0]||u>t.b[2]||v<t.b[1]||v>t.b[3])continue;if(hit.isPointInPath(t.path,u,v,'evenodd')){sel=t;break}}}
  const box=$('info');
  if(!sel){box.style.display='none';draw();return}
  const sum=sel.c.reduce((a,b)=>a+b,0)||1;
  box.innerHTML=`<h2>${esc(sel.n||meta.name+'的普查區')}</h2><div class="meta">普查區 ${esc(sel.id)}・人口 ${sel.p.toLocaleString()} 人</div>`+
   CATS.map((c,i)=>{const p=sel.c[i]/sum*100;return `<div class="r"><span>${c.n}</span><span class="t"><i style="width:${p.toFixed(1)}%;background:${c.c}"></i></span><span class="v">${p.toFixed(1)}%</span></div>`}).join('')+
+  `<div class="r" style="margin-top:10px;grid-template-columns:auto minmax(0,1fr)"><span>人均所得</span><span class="v">${sel.pc!=null?'$'+sel.pc.toLocaleString():'無資料'}</span></div>`+
+  `<div class="r" style="grid-template-columns:auto minmax(0,1fr)"><span>家戶所得中位數</span><span class="v">${sel.mh!=null?'$'+sel.mh.toLocaleString():'無資料'}</span></div>`+
   `<div class="row" style="margin-top:8px"><button class="btn" id="close">關閉</button></div>`;
  box.style.display='block';$('close').onclick=()=>{sel=null;box.style.display='none';draw()};draw();
 }
@@ -261,13 +370,13 @@ async function loadCity(id){
    for(const r of m.land){const p=new Path2D();for(let i=0;i<r.length;i+=2)i?p.lineTo(r[i],r[i+1]):p.moveTo(r[i],r[i+1]);p.closePath();land.addPath(p)}
    const tr=m.tracts.map(t=>{const p=new Path2D();let b=[1e9,1e9,-1e9,-1e9];
     for(const r of t.r){for(let i=0;i<r.length;i+=2){const x=r[i],y=r[i+1];i?p.lineTo(x,y):p.moveTo(x,y);if(x<b[0])b[0]=x;if(y<b[1])b[1]=y;if(x>b[2])b[2]=x;if(y>b[3])b[3]=y}p.closePath()}
-    border.addPath(p);return {id:t.id,n:t.n,p:t.p,c:t.c,path:p,b}});
+    border.addPath(p);return {id:t.id,n:t.n,p:t.p,c:t.c,pc:t.pc,mh:t.mh,path:p,b}});
    c=cache[id]={m,land,border,tr,pos:new Uint16Array(db.buffer,0,m.n*2),cat:new Uint8Array(db.buffer,m.n*4,m.n)};
   }
   if(my!==loading)return;
   meta=c.m;landPath=c.land;borderPath=c.border;tracts=c.tr;POS=c.pos;CAT=c.cat;N=meta.n;cityId=id;sel=null;$('info').style.display='none';
   MX=(meta.bbox[1]-meta.bbox[0])*meta.k*meta.sc;MY=(meta.bbox[3]-meta.bbox[2])*meta.sc;
-  const tot=meta.tot.slice();tot.sum=tot.reduce((a,b)=>a+b,0);renderLegend(tot);
+  const tot=meta.tot.slice();tot.sum=tot.reduce((a,b)=>a+b,0);renderLegend(tot);renderRinc();
   $('sub').textContent=`${meta.name}・2020 年美國人口普查・人口 ${tot.sum.toLocaleString()} 人・每一點代表 ${meta.per} 人・共 ${N.toLocaleString()} 點`;
   if(gl){try{
    if(!bufP){bufP=gl.createBuffer();bufC=gl.createBuffer()}
