@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>美國城市族裔分佈互動地圖</title>
+<meta name="claude:search" content="以 2020 年美國人口普查資料繪製的美國 14 個大城市族裔點密度互動地圖，黑色底圖上每一點代表 10 位居民，依族裔上色。用下拉選單切換城市，可以縮放、拖曳、開關各族裔圖層，並點選普查區查看人口組成。類似族裔點地圖或 racial dot map。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#000;--land:#15161a;--ink:#f2f2f2;--mute:#9a9ca3;--panel:rgba(12,12,14,.86);--line:#2a2b30}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow:hidden}
+#map{position:fixed;inset:0;touch-action:none;cursor:grab}
+#map.drag{cursor:grabbing}
+#map canvas{position:absolute;inset:0;width:100%;height:100%}
+.panel{position:fixed;left:16px;top:16px;width:320px;max-height:calc(100vh - 32px);overflow:auto;max-width:calc(100vw - 32px);background:var(--panel);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;padding:18px 18px 14px;z-index:2}
+h1{font-size:26px;line-height:1.15;margin:0 0 6px;font-weight:900;letter-spacing:.02em}
+.sub{color:var(--mute);font-size:13px;margin:0 0 14px}
+.legend{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.legend button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:14px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:40px;padding:6px 10px;border-radius:9px;cursor:pointer;border:1px solid transparent}
+.legend button:hover{background:#ffffff0d}
+.legend button:focus-visible,.btn:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.legend button[aria-pressed=false]{opacity:.38}
+.legend .dot{width:14px;height:14px;border-radius:50%}
+.legend .nm{font-weight:500}
+.legend .pc{font-variant-numeric:tabular-nums;color:var(--mute);font-size:13px}
+.legend .bar{grid-column:2/4;height:3px;border-radius:2px;margin-top:-2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.btn{all:unset;box-sizing:border-box;min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);font-size:13px;cursor:pointer;color:var(--ink)}
+.btn:hover{background:#ffffff12}
+label.sz{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-top:10px}
+input[type=range]{flex:1;accent-color:#fff}
+.src{font-size:12px;color:var(--mute);margin:12px 0 0}
+.src a{color:#cfd2d8}
+#toggle{display:none}
+.city{display:flex;align-items:center;gap:10px;margin:8px 0 10px;font-size:13px;color:var(--mute)}
+.city select{flex:1;font:inherit;font-size:16px;font-weight:700;color:var(--ink);background:#1d1e23;border:1px solid #3a3b42;border-radius:9px;min-height:44px;padding:6px 10px}
+.city select:focus-visible{outline:2px solid #fff;outline-offset:1px}
+#load.busy{background:rgba(0,0,0,.55)}
+.zoom{position:fixed;right:16px;top:16px;display:grid;gap:6px;z-index:2}
+.zoom .btn{width:44px;height:44px;display:grid;place-items:center;font-size:20px;background:var(--panel);padding:0}
+#info{position:fixed;right:16px;bottom:16px;width:290px;max-width:calc(100vw - 32px);background:var(--panel);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;padding:14px 16px;z-index:2;display:none}
+#info h2{font-size:18px;margin:0;line-height:1.25}
+#info .meta{color:var(--mute);font-size:12px;margin:2px 0 10px}
+#info .r{display:grid;grid-template-columns:64px minmax(0,1fr) 48px;gap:8px;align-items:center;font-size:13px;margin:4px 0}
+#info .t{height:8px;background:#ffffff14;border-radius:4px;overflow:hidden}
+#info .t i{display:block;height:100%}
+#info .v{text-align:right;font-variant-numeric:tabular-nums}
+#load{position:fixed;inset:0;display:grid;place-items:center;z-index:5;background:#000;color:var(--mute);font-size:14px;transition:opacity .4s}
+#load.done{opacity:0;pointer-events:none}
+@media(max-width:640px){
+ .panel{left:10px;top:10px;padding:12px 14px;width:calc(100vw - 80px)}
+ h1{font-size:20px}
+ .panel.min .body{display:none}
+ .city{margin-bottom:0}
+ #toggle{display:inline-grid}
+ .zoom{right:10px;top:10px}
+ #info{left:10px;right:10px;bottom:10px;width:auto;max-width:none}
+}
+@media(prefers-reduced-motion:reduce){#load{transition:none}}
+</style>
+</head>
+<body>
+<div id="load">正在載入人口點…</div>
+<div id="map"><canvas id="base"></canvas><canvas id="gl"></canvas><canvas id="top"></canvas></div>
+
+<section class="panel" id="panel">
+ <div style="display:flex;justify-content:space-between;gap:8px;align-items:start">
+  <h1>美國城市族裔分佈地圖</h1>
+  <button class="btn" id="toggle" aria-expanded="true">收合</button>
+ </div>
+ <label class="city"><span>城市</span><select id="city" aria-label="選擇城市"></select></label>
+ <div class="body">
+  <p class="sub" id="sub">2020 年美國人口普查・每一點代表 10 位居民</p>
+  <ul class="legend" id="legend"></ul>
+  <div class="row">
+   <button class="btn" id="all">全部顯示</button>
+   <button class="btn" id="none">全部隱藏</button>
+  </div>
+  <label class="sz">點的大小 <input type="range" id="size" min="0.5" max="3" step="0.1" value="1.2"></label>
+  <p class="src">點擊族裔可開關圖層；點擊地圖查看該普查區人口組成。點位在各普查街區內隨機分佈，並非實際住址。<br>資料：<a href="https://www.census.gov/programs-surveys/decennial-census/about/rdo/summary-files.html" target="_blank" rel="noopener">U.S. Census Bureau 2020 Census（P.L. 94-171）</a>街區資料與 2020 普查區邊界；紐約社區名稱取自 <a href="https://github.com/thecityny/2023_05_know-your-district-data" target="_blank" rel="noopener">THE CITY</a>。</p>
+ </div>
+</section>
+
+<div class="zoom">
+ <button class="btn" id="zin" aria-label="放大">+</button>
+ <button class="btn" id="zout" aria-label="縮小">−</button>
+ <button class="btn" id="zreset" aria-label="回到全市" style="font-size:14px">⌂</button>
+</div>
+
+<aside id="info" aria-live="polite"></aside>
+
+<script>
+{
+const CATS=[
+ {k:'white',n:'白人',c:'#3d8bff'},
+ {k:'hisp',n:'拉丁裔',c:'#ffb320'},
+ {k:'black',n:'非裔',c:'#2fd15a'},
+ {k:'asian',n:'亞裔',c:'#e04dff'},
+ {k:'other',n:'其他族裔',c:'#ff4d5e'},
+ {k:'multi',n:'多元種族',c:'#b8875a'}
+];
+const CITIES=[['nyc','紐約'],['la','洛杉磯'],['chi','芝加哥'],['hou','休士頓'],['phx','鳳凰城'],['phl','費城'],['sd','聖地牙哥'],['sf','舊金山'],['sea','西雅圖'],['den','丹佛'],['dc','華盛頓'],['bos','波士頓'],['det','底特律'],['mia','邁阿密']];
+const LABELS={nyc:[
+ ['曼哈頓',-73.972,40.778,0],['布魯克林',-73.945,40.645,0],['皇后區',-73.80,40.715,0],['布朗克斯',-73.865,40.850,0],['史泰登島',-74.150,40.580,0],
+ ['哈林區',-73.945,40.810,1],['華盛頓高地',-73.937,40.848,1],['華埠',-73.997,40.716,1],['法拉盛',-73.830,40.760,1],['傑克森高地',-73.884,40.755,1],
+ ['貝德福德-史岱文森',-73.941,40.686,1],['日落公園',-74.012,40.646,1],['博羅公園',-73.994,40.634,1],['皇冠高地',-73.943,40.669,1],['上東城',-73.958,40.773,1],
+ ['威廉斯堡',-73.957,40.711,1],['艾姆赫斯特',-73.882,40.737,1],['牙買加',-73.794,40.702,1],['南布朗克斯',-73.915,40.815,1],['班森赫斯特',-73.995,40.604,1],['布萊頓海灘',-73.961,40.578,1],['上西城',-73.977,40.787,1]
+]};
+const $=id=>document.getElementById(id);
+const map=$('map'),base=$('base'),top=$('top');let glc=$('gl');
+const bctx=base.getContext('2d'),tctx=top.getContext('2d');
+let gl=glc.getContext('webgl',{antialias:false,premultipliedAlpha:false});
+let W=0,H=0,DPR=1,cx=32768,cy=32768,s=0.01,s0=0.01,meta=null,tracts=[],landPath=null,borderPath=null,sel=null,N=0;
+const vis=[1,1,1,1,1,1];let dotSize=1.2;
+
+function hex(h){return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255)}
+function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+// legend
+function renderLegend(tot){
+ $('legend').innerHTML=CATS.map((c,i)=>{const p=tot?tot[i]/tot.sum*100:0;return `<li><button data-i="${i}" aria-pressed="${!!vis[i]}"><span class="dot" style="background:${c.c}"></span><span class="nm">${c.n}</span><span class="pc">${tot?tot[i].toLocaleString()+' 人・'+p.toFixed(1)+'%':''}</span><span class="bar" style="background:${c.c};width:${p.toFixed(1)}%"></span></button></li>`}).join('');
+}
+renderLegend(null);
+
+// GL
+const vs=`attribute vec2 p;attribute float c;uniform vec2 ctr;uniform vec2 hv;uniform float s;uniform float sz;uniform float vis[6];uniform vec3 col[6];varying vec3 vc;
+void main(){int i=int(c+.5);float v=0.;vec3 cc=vec3(0.);
+for(int j=0;j<6;j++){if(j==i){v=vis[j];cc=col[j];}}
+vc=cc;gl_Position=v>.5?vec4((p-ctr)*s/hv*vec2(1.,-1.),0.,1.):vec4(2.,2.,2.,1.);gl_PointSize=sz;}`;
+const fs=`precision mediump float;varying vec3 vc;uniform float a;uniform float rnd;
+void main(){if(rnd>.5){vec2 d=gl_PointCoord-.5;if(dot(d,d)>.25)discard;}gl_FragColor=vec4(vc,a);}`;
+let prog,U={},uvis,ucol,dctx=null,POS=null,CAT=null;const RGB=CATS.map(c=>hex(c.c).map(v=>Math.round(v*255)));
+if(gl){
+function sh(t,src){const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);return o}
+prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,vs));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);gl.useProgram(prog);
+U={};['ctr','hv','s','sz','a','rnd'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));
+uvis=gl.getUniformLocation(prog,'vis');ucol=gl.getUniformLocation(prog,'col');
+gl.uniform3fv(ucol,new Float32Array(CATS.flatMap(c=>hex(c.c))));
+gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+if(!gl.getProgramParameter(prog,gl.LINK_STATUS))gl=null;
+}
+if(!gl)use2d();
+function use2d(){gl=null;const c=document.createElement('canvas');c.id='gl';glc.replaceWith(c);glc=c;dctx=c.getContext('2d');glc.width=Math.round(W*DPR);glc.height=Math.round(H*DPR)}
+
+let MX=65535,MY=65535,cityId='';
+function fitS(){return Math.min((W>700?W-372:W)/MX,(H-(W>700?0:60))/MY)*.94}
+function clamp(){s=Math.max(s0,Math.min(s0*150,s));cx=Math.max(0,Math.min(MX,cx));cy=Math.max(0,Math.min(MY,cy))}
+function goHome(){s=s0;cx=MX/2-(W>700?180/s:0);cy=MY/2-(W>700?0:30/s)}
+function resize(){
+ DPR=Math.min(window.devicePixelRatio||1,2);W=map.clientWidth;H=map.clientHeight;
+ for(const c of [base,glc,top]){c.width=Math.round(W*DPR);c.height=Math.round(H*DPR)}
+ if(gl)gl.viewport(0,0,glc.width,glc.height);
+ const home=s===s0;s0=fitS();if(home)goHome();clamp();draw();
+}
+let raf=0;function draw(){if(!raf)raf=requestAnimationFrame(frame)}
+function frame(){
+ raf=0;
+ // base land
+ bctx.setTransform(1,0,0,1,0,0);bctx.fillStyle='#000';bctx.fillRect(0,0,base.width,base.height);
+ if(landPath){
+  const k=s*DPR;bctx.setTransform(k,0,0,k,(W/2-cx*s)*DPR,(H/2-cy*s)*DPR);
+  bctx.fillStyle='#16171b';bctx.fill(landPath,'evenodd');
+  if(s/s0>2.5){bctx.strokeStyle='#26282e';bctx.lineWidth=1/s;bctx.stroke(borderPath)}
+ }
+ // dots
+ if(gl){gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)}
+ if(N&&gl){
+  const z=s/s0;
+  gl.uniform2f(U.ctr,cx,cy);gl.uniform2f(U.hv,W/2,H/2);gl.uniform1f(U.s,s);
+  const px=Math.max(1,Math.min(14,dotSize*Math.pow(z,.55)))*DPR;
+  gl.uniform1f(U.sz,px);gl.uniform1f(U.rnd,px>3?1:0);
+  gl.uniform1f(U.a,Math.min(.95,.55+z*.05));
+  gl.uniform1fv(uvis,new Float32Array(vis));
+  gl.drawArrays(gl.POINTS,0,N);
+ }else if(N&&dctx){
+  const cw=glc.width,ch=glc.height,img=dctx.createImageData(cw,ch),d=img.data,z=s/s0;
+  const r=Math.max(1,Math.round(Math.min(14,dotSize*Math.pow(z,.55))*DPR)),k=s*DPR,ox=(W/2-cx*s)*DPR,oy=(H/2-cy*s)*DPR,al=Math.round(Math.min(.95,.55+z*.05)*255);
+  for(let i=0;i<N;i++){const c=CAT[i];if(!vis[c])continue;const x=(POS[2*i]*k+ox)|0,y=(POS[2*i+1]*k+oy)|0;if(x<0||y<0||x+r>cw||y+r>ch)continue;const col=RGB[c];
+   for(let yy=y;yy<y+r;yy++){let o=(yy*cw+x)*4;for(let xx=0;xx<r;xx++,o+=4){d[o]=col[0];d[o+1]=col[1];d[o+2]=col[2];d[o+3]=al}}}
+  dctx.putImageData(img,0,0);
+ }
+ // overlay
+ tctx.setTransform(1,0,0,1,0,0);tctx.clearRect(0,0,top.width,top.height);
+ if(sel){const k=s*DPR;tctx.setTransform(k,0,0,k,(W/2-cx*s)*DPR,(H/2-cy*s)*DPR);tctx.strokeStyle='#fff';tctx.lineWidth=2/s;tctx.stroke(sel.path)}
+ if(meta){
+  tctx.setTransform(DPR,0,0,DPR,0,0);tctx.textAlign='center';tctx.textBaseline='middle';
+  const z=s/s0;
+  for(const [t,lon,lat,lv] of (LABELS[meta.id]||[])){
+   if(lv===1&&z<2.2)continue;if(lv===0&&z>5)continue;
+   const [u,v]=proj(lon,lat);const x=(u-cx)*s+W/2,y=(v-cy)*s+H/2;
+   if(x<-80||y<-20||x>W+80||y>H+20)continue;
+   tctx.font=lv?'700 13px "Noto Sans TC",sans-serif':'900 18px "Noto Sans TC",sans-serif';
+   tctx.lineWidth=4;tctx.strokeStyle='rgba(0,0,0,.85)';tctx.strokeText(t,x,y);
+   tctx.fillStyle=lv?'rgba(255,255,255,.85)':'rgba(255,255,255,.95)';tctx.fillText(t,x,y);
+  }
+ }
+}
+function proj(lon,lat){const [Wl,,,Nl]=meta.bbox;return [(lon-Wl)*meta.k*meta.sc,(Nl-lat)*meta.sc]}
+
+// interaction
+const ptrs=new Map();let moved=0,pinch0=null;
+function zoomAt(f,x,y){const ns=Math.max(s0,Math.min(s0*150,s*f));f=ns/s;cx+=(x-W/2)/s*(1-1/f);cy+=(y-H/2)/s*(1-1/f);s=ns;clamp();draw()}
+map.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*(e.deltaMode?0.05:0.0018)),e.offsetX,e.offsetY)},{passive:false});
+map.addEventListener('pointerdown',e=>{map.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.offsetX,y:e.offsetY});moved=0;map.classList.add('drag');if(ptrs.size===2)pinch0=null});
+map.addEventListener('pointermove',e=>{
+ const p=ptrs.get(e.pointerId);if(!p)return;
+ if(ptrs.size===1){const dx=e.offsetX-p.x,dy=e.offsetY-p.y;moved+=Math.abs(dx)+Math.abs(dy);cx-=dx/s;cy-=dy/s;clamp();draw()}
+ p.x=e.offsetX;p.y=e.offsetY;
+ if(ptrs.size===2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+  if(pinch0){zoomAt(d/pinch0.d,mx,my);cx-=(mx-pinch0.x)/s;cy-=(my-pinch0.y)/s}pinch0={d,x:mx,y:my};moved=99}
+});
+function up(e){if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);pinch0=null;if(!ptrs.size){map.classList.remove('drag');if(moved<6&&e.type==='pointerup')pick(e.offsetX,e.offsetY)}}
+map.addEventListener('pointerup',up);map.addEventListener('pointercancel',up);
+map.addEventListener('dblclick',e=>zoomAt(2,e.offsetX,e.offsetY));
+$('zin').onclick=()=>zoomAt(1.6,W/2,H/2);$('zout').onclick=()=>zoomAt(1/1.6,W/2,H/2);
+$('zreset').onclick=()=>{goHome();draw()};
+$('legend').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;vis[i]=vis[i]?0:1;b.setAttribute('aria-pressed',!!vis[i]);draw()});
+$('all').onclick=()=>{vis.fill(1);document.querySelectorAll('#legend button').forEach(b=>b.setAttribute('aria-pressed','true'));draw()};
+$('none').onclick=()=>{vis.fill(0);document.querySelectorAll('#legend button').forEach(b=>b.setAttribute('aria-pressed','false'));draw()};
+$('size').oninput=e=>{dotSize=+e.target.value;draw()};
+$('toggle').onclick=()=>{const p=$('panel');const m=p.classList.toggle('min');$('toggle').textContent=m?'圖例':'收合';$('toggle').setAttribute('aria-expanded',!m)};
+if(matchMedia('(max-width:640px)').matches)$('toggle').click();
+new ResizeObserver(resize).observe(map);
+
+const hit=document.createElement('canvas').getContext('2d');
+function pick(x,y){
+ const u=(x-W/2)/s+cx,v=(y-H/2)/s+cy;sel=null;
+ for(const t of tracts){if(u<t.b[0]||u>t.b[2]||v<t.b[1]||v>t.b[3])continue;if(hit.isPointInPath(t.path,u,v,'evenodd')){sel=t;break}}
+ const box=$('info');
+ if(!sel){box.style.display='none';draw();return}
+ const sum=sel.c.reduce((a,b)=>a+b,0)||1;
+ box.innerHTML=`<h2>${esc(sel.n||meta.name+'的普查區')}</h2><div class="meta">普查區 ${esc(sel.id)}・人口 ${sel.p.toLocaleString()} 人</div>`+
+  CATS.map((c,i)=>{const p=sel.c[i]/sum*100;return `<div class="r"><span>${c.n}</span><span class="t"><i style="width:${p.toFixed(1)}%;background:${c.c}"></i></span><span class="v">${p.toFixed(1)}%</span></div>`}).join('')+
+  `<div class="row" style="margin-top:8px"><button class="btn" id="close">關閉</button></div>`;
+ box.style.display='block';$('close').onclick=()=>{sel=null;box.style.display='none';draw()};draw();
+}
+
+async function getBytes(url,onp){
+ const r=await fetch(url);const len=+r.headers.get('content-length')||0;
+ if(!r.body)return new Uint8Array(await r.arrayBuffer());
+ const rd=r.body.getReader();const parts=[];let got=0;
+ for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onp(got,len)}
+ const out=new Uint8Array(got);let o=0;for(const p of parts){out.set(p,o);o+=p.length}return out;
+}
+$('city').innerHTML=CITIES.map(([id,n])=>`<option value="${id}">${n}</option>`).join('');
+const cache={};let bufP=null,bufC=null,loading=0;
+async function loadCity(id){
+ const my=++loading;const L=$('load');L.classList.remove('done');L.classList.toggle('busy',!!meta);
+ const name=CITIES.find(c=>c[0]===id)[1];L.textContent=`正在載入${name}的人口點…`;
+ try{
+  const mb=b=>(b/1048576).toFixed(1);
+  let c=cache[id];
+  if(!c){
+   const [tb,db0]=await Promise.all([getBytes(id+'.json',()=>{}),getBytes(id+'.b64.txt',(g,l)=>{if(my===loading)L.textContent=`正在載入${name}的人口點… ${mb(g)}${l?' / '+mb(l):''} MB`})]);
+   const m=JSON.parse(new TextDecoder().decode(tb));
+   const bin=atob(new TextDecoder().decode(db0).trim());const db=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)db[i]=bin.charCodeAt(i);
+   const land=new Path2D(),border=new Path2D();
+   for(const r of m.land){const p=new Path2D();for(let i=0;i<r.length;i+=2)i?p.lineTo(r[i],r[i+1]):p.moveTo(r[i],r[i+1]);p.closePath();land.addPath(p)}
+   const tr=m.tracts.map(t=>{const p=new Path2D();let b=[1e9,1e9,-1e9,-1e9];
+    for(const r of t.r){for(let i=0;i<r.length;i+=2){const x=r[i],y=r[i+1];i?p.lineTo(x,y):p.moveTo(x,y);if(x<b[0])b[0]=x;if(y<b[1])b[1]=y;if(x>b[2])b[2]=x;if(y>b[3])b[3]=y}p.closePath()}
+    border.addPath(p);return {id:t.id,n:t.n,p:t.p,c:t.c,path:p,b}});
+   c=cache[id]={m,land,border,tr,pos:new Uint16Array(db.buffer,0,m.n*2),cat:new Uint8Array(db.buffer,m.n*4,m.n)};
+  }
+  if(my!==loading)return;
+  meta=c.m;landPath=c.land;borderPath=c.border;tracts=c.tr;POS=c.pos;CAT=c.cat;N=meta.n;cityId=id;sel=null;$('info').style.display='none';
+  MX=(meta.bbox[1]-meta.bbox[0])*meta.k*meta.sc;MY=(meta.bbox[3]-meta.bbox[2])*meta.sc;
+  const tot=meta.tot.slice();tot.sum=tot.reduce((a,b)=>a+b,0);renderLegend(tot);
+  $('sub').textContent=`${meta.name}・2020 年美國人口普查・人口 ${tot.sum.toLocaleString()} 人・每一點代表 ${meta.per} 人・共 ${N.toLocaleString()} 點`;
+  if(gl){try{
+   if(!bufP){bufP=gl.createBuffer();bufC=gl.createBuffer()}
+   gl.bindBuffer(gl.ARRAY_BUFFER,bufP);gl.bufferData(gl.ARRAY_BUFFER,POS,gl.STATIC_DRAW);
+   const lp=gl.getAttribLocation(prog,'p');gl.enableVertexAttribArray(lp);gl.vertexAttribPointer(lp,2,gl.UNSIGNED_SHORT,false,0,0);
+   gl.bindBuffer(gl.ARRAY_BUFFER,bufC);gl.bufferData(gl.ARRAY_BUFFER,CAT,gl.STATIC_DRAW);
+   const lc=gl.getAttribLocation(prog,'c');gl.enableVertexAttribArray(lc);gl.vertexAttribPointer(lc,1,gl.UNSIGNED_BYTE,false,0,0);
+  }catch(e){use2d()}}
+  s0=fitS();goHome();clamp();
+  try{history.replaceState(null,'','#'+id)}catch(e){}
+  L.classList.add('done');draw();
+ }catch(err){if(my===loading)L.textContent='資料載入失敗，請重新整理頁面。（'+(err&&err.message||err)+'）'}
+}
+$('city').onchange=e=>loadCity(e.target.value);
+function fromHash(){const h=location.hash.slice(1);const id=CITIES.some(c=>c[0]===h)?h:'nyc';$('city').value=id;if(id!==cityId)loadCity(id)}
+window.addEventListener('hashchange',fromHash);
+fromHash();
+}
+</script>
+</body>
+</html>
