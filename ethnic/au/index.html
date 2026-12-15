@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>澳洲城市族裔（祖籍）分佈互動地圖</title>
+<meta name="claude:search" content="以澳洲統計局 2021 年人口普查 G08 祖籍（ancestry）資料繪製的澳洲七大城市（雪梨、墨爾本、布里斯班、阿德雷德、伯斯、達爾文、坎培拉）點密度互動地圖，黑色底圖上每一點約代表 10 位居民，依祖籍族群上色。以下拉選單切換城市，可縮放、拖曳、開關各族群圖層，並點選 SA2 地區查看祖籍組成。類似族裔點地圖或 racial dot map。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#000;--ink:#f2f2f2;--mute:#9a9ca3;--panel:rgba(12,12,14,.86);--line:#2a2b30}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow:hidden}
+#map{position:fixed;inset:0;touch-action:none;cursor:grab}
+#map.drag{cursor:grabbing}
+#map canvas{position:absolute;inset:0;width:100%;height:100%}
+.panel{position:fixed;left:16px;top:16px;width:340px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);overflow:auto;background:var(--panel);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;padding:18px 18px 14px;z-index:2}
+h1{font-size:26px;line-height:1.15;margin:0 0 6px;font-weight:900;letter-spacing:.02em}
+.sub{color:var(--mute);font-size:13px;margin:0 0 14px}
+label.city{display:flex;align-items:center;gap:10px;margin:4px 0 10px;font-size:13px;color:var(--mute)}
+select{flex:1;font:700 16px "Noto Sans TC",sans-serif;color:var(--ink);background:#1b1c21;border:1px solid #3a3b42;border-radius:9px;min-height:44px;padding:6px 10px}
+select:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.legend{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.legend button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:14px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:40px;padding:5px 10px;border-radius:9px;cursor:pointer;border:1px solid transparent}
+.legend button:hover{background:#ffffff0d}
+.legend button:focus-visible,.btn:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.legend button[aria-pressed=false]{opacity:.38}
+.legend .dot{width:14px;height:14px;border-radius:50%}
+.legend .nm{font-weight:500;line-height:1.25}
+.legend .nm small{display:block;font-weight:400;color:var(--mute);font-size:11px}
+.legend .pc{font-variant-numeric:tabular-nums;color:var(--mute);font-size:13px;text-align:right}
+.legend .bar{grid-column:2/4;height:3px;border-radius:2px;margin-top:-2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.btn{all:unset;box-sizing:border-box;min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);font-size:13px;cursor:pointer;color:var(--ink)}
+.btn:hover{background:#ffffff12}
+label.sz{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-top:10px}
+input[type=range]{flex:1;accent-color:#fff}
+.note{font-size:12.5px;color:#c9cbd1;background:#ffffff0a;border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin:12px 0 0}
+.src{font-size:12px;color:var(--mute);margin:10px 0 0}
+.src a{color:#cfd2d8}
+#toggle{display:none}
+.zoom{position:fixed;right:16px;top:16px;display:grid;gap:6px;z-index:2}
+.zoom .btn{width:44px;height:44px;display:grid;place-items:center;font-size:20px;background:var(--panel);padding:0}
+#info{position:fixed;right:16px;bottom:16px;width:320px;max-width:calc(100vw - 32px);max-height:calc(100vh - 200px);overflow:auto;background:var(--panel);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;padding:14px 16px;z-index:2;display:none}
+#info h2{font-size:18px;margin:0;line-height:1.25}
+#info .meta{color:var(--mute);font-size:12px;margin:2px 0 10px}
+#info .r{display:grid;grid-template-columns:92px minmax(0,1fr) 48px;gap:8px;align-items:center;font-size:13px;margin:4px 0}
+#info .t{height:8px;background:#ffffff14;border-radius:4px;overflow:hidden}
+#info .t i{display:block;height:100%}
+#info .v{text-align:right;font-variant-numeric:tabular-nums}
+#info h3{font-size:13px;color:var(--mute);font-weight:500;margin:12px 0 4px}
+#info .d{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px;margin:2px 0}
+#info .d b{width:8px;height:8px;border-radius:50%}
+#info .d span:last-child{font-variant-numeric:tabular-nums;color:var(--mute)}
+#mode{font-size:11px;color:#6d7077;margin-top:6px}
+#load{position:fixed;inset:0;display:grid;place-items:center;z-index:5;background:#000;color:var(--mute);font-size:14px;transition:opacity .4s;padding:20px;text-align:center}
+#load.done{opacity:0;pointer-events:none}
+@media(max-width:640px){
+ .panel{left:10px;top:10px;padding:12px 14px;width:calc(100vw - 80px)}
+ h1{font-size:20px}
+ .panel.min .body{display:none}
+ #toggle{display:inline-grid}
+ .zoom{right:10px;top:10px}
+ #info{left:10px;right:10px;bottom:10px;width:auto;max-width:none;max-height:50vh}
+}
+@media(prefers-reduced-motion:reduce){#load{transition:none}}
+</style>
+</head>
+<body>
+<div id="load">正在載入人口點…</div>
+<div id="map"><canvas id="base"></canvas><canvas id="gl"></canvas><canvas id="top"></canvas></div>
+
+<section class="panel" id="panel">
+ <div style="display:flex;justify-content:space-between;gap:8px;align-items:start">
+  <h1>澳洲城市族裔分佈地圖</h1>
+  <button class="btn" id="toggle" aria-expanded="true">收合</button>
+ </div>
+ <div class="body">
+  <label class="city">城市 <select id="city" aria-label="選擇城市"></select></label>
+  <p class="sub" id="sub">2021 年澳洲人口普查・依「祖籍」分類・每一點約代表 10 位居民</p>
+  <ul class="legend" id="legend"></ul>
+  <div class="row">
+   <button class="btn" id="all">全部顯示</button>
+   <button class="btn" id="none">全部隱藏</button>
+  </div>
+  <label class="sz">點的大小 <input type="range" id="size" min="0.5" max="3" step="0.1" value="1.2"></label>
+  <p class="note"><b>注意：</b>澳洲普查沒有「族裔／種族」題目，這裡用的是「祖籍」（ancestry），每人最多可填兩項，且許多人只填「澳洲人」。若某人填了兩種祖籍，點會依比例分攤。普查表只單列 30 種祖籍，阿拉伯、亞述、尼泊爾、巴基斯坦、日本等都歸在「其他祖籍」。</p>
+  <p class="src">點擊族群可開關圖層；點擊地圖查看該地區（SA2，約 1–2 萬人）的祖籍組成。點位在各 SA1 小區（約 400 人）內隨機分佈，並非實際住址；未回答祖籍者（約 6%）未畫出。<br>資料：Australian Bureau of Statistics, 2021 Census General Community Profile 表 G08 Ancestry（SA1 層級）；邊界：ABS ASGS Edition 3 SA1 / SA2 2021（GDA2020）。© Commonwealth of Australia, CC BY 4.0。</p>
+  <div id="mode"></div>
+ </div>
+</section>
+
+<div class="zoom">
+ <button class="btn" id="zin" aria-label="放大">+</button>
+ <button class="btn" id="zout" aria-label="縮小">−</button>
+ <button class="btn" id="zreset" aria-label="回到市區" style="font-size:14px">⌂</button>
+</div>
+
+<aside id="info" aria-live="polite"></aside>
+
+<script>
+{
+const CATS=[
+ {k:'anglo',n:'英裔及澳洲裔',d:'澳洲人、英格蘭、愛爾蘭、蘇格蘭、威爾斯、紐西蘭',c:'#3d8bff'},
+ {k:'eur',n:'歐洲裔',d:'義大利、希臘、德國、馬爾他、克羅埃西亞等',c:'#ffb320'},
+ {k:'cn',n:'華裔',d:'',c:'#ff3b4e'},
+ {k:'asia',n:'東南亞及韓裔',d:'菲律賓、越南、韓國',c:'#2ee6e6'},
+ {k:'sa',n:'南亞裔',d:'印度、斯里蘭卡',c:'#c74dff'},
+ {k:'leb',n:'黎巴嫩裔',d:'普查唯一單列的中東祖籍',c:'#2fd15a'},
+ {k:'ind',n:'原住民及太平洋島民',d:'澳洲原住民、毛利、薩摩亞',c:'#f4f4f4'},
+ {k:'oth',n:'其他祖籍',d:'未單列者，含阿拉伯、尼泊爾、南非等',c:'#b8875a'}
+];
+// 細項：[名稱, 所屬大類索引]（順序同資料檔）
+const DET=[['澳洲人',0],['英格蘭',0],['愛爾蘭',0],['蘇格蘭',0],['威爾斯',0],['紐西蘭',0],['克羅埃西亞',1],['荷蘭',1],['法國',1],['德國',1],['希臘',1],['匈牙利',1],['義大利',1],['北馬其頓',1],['馬爾他',1],['波蘭',1],['俄羅斯',1],['塞爾維亞',1],['西班牙',1],['華人',2],['菲律賓',3],['越南',3],['韓國',3],['印度',4],['斯里蘭卡',4],['黎巴嫩',5],['澳洲原住民',6],['毛利',6],['薩摩亞',6],['南非',7],['其他（未單列）',7]];
+const SA4={'Central Coast':'中央海岸','Sydney - Baulkham Hills and Hawkesbury':'鮑勒姆山與霍克斯伯里','Sydney - Blacktown':'黑鎮','Sydney - City and Inner South':'市中心與內南區','Sydney - Eastern Suburbs':'東區','Sydney - Inner South West':'內西南區','Sydney - Inner West':'內西區','Sydney - North Sydney and Hornsby':'北雪梨與霍恩斯比','Sydney - Northern Beaches':'北部海灘','Sydney - Outer South West':'外西南區','Sydney - Outer West and Blue Mountains':'外西區與藍山','Sydney - Parramatta':'帕拉馬塔','Sydney - Ryde':'萊德','Sydney - South West':'西南區','Sydney - Sutherland':'薩瑟蘭'};
+// [中文, SA2 名稱或 [經度,緯度], 層級 0=大區 1=社區]
+const CITIES=[
+ {k:'sydney',n:'雪梨',g:'大雪梨（含中央海岸）',home:[150.68,-34.08,151.33,-33.56],l1:2,labs:[
+ ['雪梨市中心',[151.207,-33.870],0],['帕拉馬塔','Parramatta - South',0],['黑鎮','Blacktown - South',0],['利物浦','Liverpool - West',0],['坎貝爾鎮','Campbelltown - Woodbine',0],['彭里斯','Penrith',0],['好市圍','Hurstville - Central',0],['車士活','Chatswood - East',0],['賓士鎮','Bankstown - North',0],['曼利','Manly - Fairlight',0],['克羅納拉','Cronulla - Kurnell - Bundeena',0],['費爾菲爾德','Fairfield',0],['霍恩斯比','Hornsby - East',0],['城堡山','Castle Hill - Central',0],['高士福','Gosford - Springfield',0],['卡通巴（藍山）','Katoomba - Leura',0],
+ ['卡巴瑪塔','Cabramatta - Lansvale',1],['拉克姆巴','Lakemba',1],['哈里斯公園','Rosehill - Harris Park',1],['伊士活','Eastwood',1],['寶活','Burwood (NSW)',1],['史卓菲','Strathfield - East',1],['奧本','Auburn - Central',1],['邦代海灘','Bondi Beach - North Bondi',1],['羅德','Rhodes',1],['坎普西','Campsie - North',1],['雷德芬','Redfern',1],['紐鎮','Newtown (NSW)',1],['馬里克維爾','Marrickville - North',1],['萊卡特','Leichhardt',1],['艾士菲','Ashfield - North',1],['洛克代爾','Rockdale - Banksia',1],['艾平','Epping (NSW) - West',1],['梅里蘭茲','Merrylands - Holroyd',1],['格蘭維爾','Granville - Clyde',1],['德魯伊特山','Mount Druitt - Whalan',1],['博尼里格','Bonnyrigg Heights - Bonnyrigg',1],['莫斯曼','Mosman - North',1],['北雪梨','North Sydney - Lavender Bay',1],['帕丁頓','Paddington - Moore Park',1],['蘭德威克','Randwick - North',1],['薩瑟蘭','Sutherland - Kirrawee',1],['格林納克','Greenacre - North',1],['龐奇鮑','Punchbowl',1],['溫特沃斯維爾','Wentworthville - Westmead',1],['聖瑪麗','St Marys - North St Marys',1],['雪梨機場','Sydney Airport',1],['麥覺理公園','Macquarie Park - Marsfield',1],['蓋德福','Guildford - South Granville',1],['卡索拉','Casula',1],['奧蘭公園','Oran Park',1],['勞斯山','Rouse Hill - Beaumont Hills',1],['羅斯伯里','Rosebery - Beaconsfield',1],['唐人街','Sydney (South) - Haymarket',1]]},
+ {k:'melbourne',n:'墨爾本',g:'大墨爾本',home:[144.6,-38.15,145.45,-37.55],l1:2,labs:[
+ ['墨爾本市中心','Melbourne CBD - East',0],['博士山','Box Hill',0],['丹德農','Dandenong - North',0],['富士貴','Footscray',0],['聖基爾達','St Kilda - Central',0],['法蘭克斯頓','Frankston',0],['威勒比','Werribee - East',0],['克蘭本','Cranbourne',0],['墨爾頓','Melton',0],['克雷吉本','Craigieburn - Central',0],['格倫韋弗利','Glen Waverley - West',0],['林伍德','Ringwood',0],['唐卡斯特','Doncaster',0],['布朗斯維克','Brunswick - North',0],
+ ['列治文','Richmond - North',1],['史賓威','Springvale',1],['克萊頓','Clayton - Central',1],['陽光鎮','Sunshine',1],['聖奧本斯','St Albans - South',1],['布羅德梅多斯','Broadmeadows',1],['普雷斯頓','Preston - West',1],['卡爾頓','Carlton',1],['南亞拉','South Yarra - North',1],['塔奈特','Tarneit - Central',1],['波因特庫克','Point Cook - East',1],['卡內基','Carnegie',1],['巴爾溫','Balwyn',1],['凱斯伯勒','Keysborough - North',1],['諾柏公園','Noble Park - East',1],['墨爾本機場','Melbourne Airport',1],['考菲爾德','Caulfield - North',1],['布萊頓','Brighton (Vic.)',1],['湯瑪斯鎮','Thomastown',1],['埃平','Epping - South',1]]},
+ {k:'brisbane',n:'布里斯班',g:'大布里斯班',home:[152.75,-27.75,153.25,-27.2],l1:2,labs:[
+ ['布里斯班市中心','Brisbane City',0],['伊普斯威奇','Ipswich - Central',0],['洛根','Logan Central',0],['雷德克利夫','Redcliffe',0],['卡布爾徹','Caboolture - East',0],['克利夫蘭','Cleveland',0],['春田','Springfield',0],['北湖','North Lakes',0],['車士活','Chermside',0],
+ ['桑尼班克','Sunnybank',1],['八哩平原','Eight Mile Plains',1],['伊納拉','Inala - Richlands',1],['達拉','Darra - Sumner',1],['聖露西亞','St Lucia',1],['西區','West End',1],['福地谷','Fortitude Valley',1],['因杜魯皮利','Indooroopilly',1],['卡琳代爾','Carindale',1],['伍德里奇','Woodridge',1],['朗科恩','Runcorn',1],['卡拉姆維爾','Calamvale - Stretton',1],['布里斯班機場','Brisbane Airport',1],['溫農','Wynnum',1],['圖翁','Toowong',1],['森林湖','Forest Lake - Ellen Grove',1]]},
+ {k:'adelaide',n:'阿德雷德',g:'大阿德雷德',home:[138.47,-35.15,138.78,-34.65],l1:1.8,labs:[
+ ['阿德雷德市中心','Adelaide',0],['伊莉莎白','Elizabeth',0],['索爾茲伯里','Salisbury',0],['格雷內爾格','Glenelg (SA)',0],['阿德雷德港','Port Adelaide',0],['莫菲特谷','Morphett Vale - East',0],['巴克山','Mount Barker',0],['莫德伯里','Hope Valley - Modbury',0],
+ ['帕拉丘','Para Hills',1],['恩菲爾德','Enfield - Blair Athol',1],['伍德維爾','Woodville - Cheltenham',1],['諾伍德','Norwood (SA)',1],['安利','Unley - Parkside',1],['帕拉洛維','Paralowie',1],['帕拉菲爾德花園','Parafield Gardens',1],['莫森湖','Mawson Lakes - Globe Derby Park',1],['北阿德雷德','North Adelaide',1],['阿德雷德機場','Adelaide Airport',1],['亨利海灘','Henley Beach',1],['哈利特灣','Hallett Cove',1]]},
+ {k:'perth',n:'伯斯',g:'大伯斯（含曼哲拉）',home:[115.68,-32.2,116.08,-31.68],l1:1.8,labs:[
+ ['伯斯市中心','Perth (West) - Northbridge',0],['費里曼圖','Fremantle',0],['瓊達拉普','Joondalup - Edgewater',0],['羅金厄姆','Rockingham',0],['阿瑪代爾','Armadale - Wungong - Brookdale',0],['米德蘭','Midland - Guildford',0],['坎寧頓','Cannington - Queens Park',0],['曼哲拉','Mandurah',0],['斯卡伯勒','Scarborough',0],
+ ['莫利','Morley',1],['米拉布卡','Balga - Mirrabooka',1],['威利頓','Willetton',1],['坎寧谷','Canning Vale - West',1],['布爾溪','Bull Creek',1],['里弗頓','Riverton - Shelley - Rossmoyne',1],['維多利亞公園','Victoria Park - Lathlain - Burswood',1],['南伯斯','South Perth - Kensington',1],['蘇比亞科','Subiaco - Shenton Park',1],['戈斯內爾斯','Gosnells',1],['艾倫布魯克','Ellenbrook',1],['伯斯機場','Perth Airport',1],['克萊蒙','Claremont (WA)',1],['北伯斯','North Perth',1],['瓦內魯','Wanneroo - Sinagra',1],['哈里斯代爾','Harrisdale',1]]},
+ {k:'darwin',n:'達爾文',g:'大達爾文',home:[130.82,-12.53,131.07,-12.33],l1:1.4,labs:[
+ ['達爾文市中心','Darwin City',0],['帕默斯頓','Palmerston - North',0],['達爾文機場','Darwin Airport',0],['霍華德泉','Howard Springs',0],
+ ['奈特克里夫','Nightcliff',1],['帕拉普','Parap',1],['范妮灣','Fannie Bay - The Gardens',1],['卡拉馬','Karama',1],['馬拉克','Malak - Marrara',1],['拉皮德溪','Rapid Creek',1],['林耶','Leanyer',1],['莫爾登','Moulden',1],['斯圖爾特公園','Stuart Park',1],['漢普蒂杜','Humpty Doo',1]]},
+ {k:'canberra',n:'坎培拉',g:'澳洲首都領地',home:[148.98,-35.50,149.22,-35.15],l1:1.5,labs:[
+ ['坎培拉市中心','Civic',0],['貝爾康嫩','Belconnen',0],['岡加林','Gungahlin',0],['塔格朗','Tuggeranong',0],['沃登（菲利普）','Phillip',0],['韋斯頓溪','Weston',0],
+ ['布魯斯','Bruce',1],['迪克森','Dickson',1],['金斯頓','Kingston (ACT)',1],['布拉頓','Braddon',1],['澳洲國立大學','Acton',1],['國會區','Parkes (ACT) - South',1],['坎培拉機場','Canberra Airport',1],['坎巴','Kambah',1],['尼科爾斯','Nicholls',1],['富蘭克林','Franklin',1]]}
+];
+let CITY=CITIES[0],HOME=CITY.home;const CACHE={};
+const NC=CATS.length;
+const $=id=>document.getElementById(id);
+const map=$('map'),base=$('base'),top=$('top');let glc=$('gl');
+const bctx=base.getContext('2d'),tctx=top.getContext('2d');
+const force2d=/[?&#]2d\b/.test(location.search+location.hash);
+let gl=null;
+try{if(!force2d)gl=glc.getContext('webgl',{antialias:false,premultipliedAlpha:false})}catch(e){gl=null}
+let W=0,H=0,DPR=1,cx=32768,cy=32768,s=0.01,s0=0.01,meta=null,tracts=[],landPath=null,sel=null,N=0,LBL=[];
+const vis=new Array(NC).fill(1);let dotSize=1.2;
+
+function hex(h){return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255)}
+function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function setMode(){$('mode').textContent=gl?'繪圖模式：GPU（WebGL）':'繪圖模式：一般（Canvas 2D）'}
+function fmtK(v){return v>=10000?(v/10000).toFixed(1)+' 萬':v.toLocaleString()}
+
+function renderLegend(tot){
+ $('legend').innerHTML=CATS.map((c,i)=>{const p=tot?tot[i]/tot.sum*100:0;return `<li><button data-i="${i}" aria-pressed="${!!vis[i]}"><span class="dot" style="background:${c.c}"></span><span class="nm">${c.n}${c.d?`<small>${c.d}</small>`:''}</span><span class="pc">${tot?'約 '+fmtK(tot[i])+' 人<br>'+p.toFixed(1)+'%':''}</span><span class="bar" style="background:${c.c};width:${p.toFixed(1)}%"></span></button></li>`}).join('');
+}
+renderLegend(null);
+
+// ---- WebGL（失敗時自動改用 Canvas 2D）----
+const vs=`attribute vec2 p;attribute float c;uniform vec2 ctr;uniform vec2 hv;uniform float s;uniform float sz;uniform float vis[${NC}];uniform vec3 col[${NC}];varying vec3 vc;
+void main(){int i=int(c+.5);float v=0.;vec3 cc=vec3(0.);
+for(int j=0;j<${NC};j++){if(j==i){v=vis[j];cc=col[j];}}
+vc=cc;gl_Position=v>.5?vec4((p-ctr)*s/hv*vec2(1.,-1.),0.,1.):vec4(2.,2.,2.,1.);gl_PointSize=sz;}`;
+const fs=`precision mediump float;varying vec3 vc;uniform float a;uniform float rnd;
+void main(){if(rnd>.5){vec2 d=gl_PointCoord-.5;if(dot(d,d)>.25)discard;}gl_FragColor=vec4(vc,a);}`;
+let prog,U={},uvis,ucol,dctx=null,POS=null,CAT=null;const RGB=CATS.map(c=>hex(c.c).map(v=>Math.round(v*255)));
+function initGL(){
+ function sh(t,src){const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o}
+ prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,vs));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,fs));
+ gl.bindAttribLocation(prog,0,'p');gl.bindAttribLocation(prog,1,'c');gl.linkProgram(prog);
+ if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw new Error('link');
+ gl.useProgram(prog);
+ ['ctr','hv','s','sz','a','rnd'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));
+ uvis=gl.getUniformLocation(prog,'vis');ucol=gl.getUniformLocation(prog,'col');
+ gl.uniform3fv(ucol,new Float32Array(CATS.flatMap(c=>hex(c.c))));
+ gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+}
+if(gl){try{initGL()}catch(e){console.warn('WebGL 初始化失敗，改用 2D',e);gl=null}}
+if(!gl)use2d();
+function use2d(){gl=null;const c=document.createElement('canvas');c.id='gl';glc.replaceWith(c);glc=c;dctx=c.getContext('2d');glc.width=Math.round(W*DPR);glc.height=Math.round(H*DPR);setMode()}
+setMode();
+
+function proj(lon,lat){const [Wl,,,Nl]=meta.bbox;return [(lon-Wl)*meta.k*meta.sc+meta.off,(Nl-lat)*meta.sc+meta.off]}
+function homeBox(){if(!meta)return [0,0,65535,65535];const [a,b]=proj(HOME[0],HOME[3]),[c,d]=proj(HOME[2],HOME[1]);return [a,b,c,d]}
+function goHome(){
+ const [a,b,c,d]=homeBox();s=s0;
+ cx=(a+c)/2-(W>700?176/s:0);cy=(b+d)/2;
+}
+function resize(){
+ DPR=Math.min(window.devicePixelRatio||1,2);W=map.clientWidth;H=map.clientHeight;
+ for(const c of [base,glc,top]){c.width=Math.round(W*DPR);c.height=Math.round(H*DPR)}
+ if(gl)gl.viewport(0,0,glc.width,glc.height);
+ const home=s===s0;const [a,b,c,d]=homeBox();
+ s0=Math.min((W>700?W-380:W-20)/(c-a),(H-20)/(d-b));if(home)goHome();draw();
+}
+function clampView(){
+ if(!meta)return;const gw=meta.gw,gh=meta.gh,o=meta.off,pl=W>700?360:0;
+ const smin=Math.min((W-pl-20)/gw,(H-20)/gh);if(s<smin)s=smin;
+ const vw=(W-pl)/2/s,vh=H/2/s,sh=pl/2/s; // 視野半寬（扣除面板）
+ const mx=o+gw/2,my=o+gh/2;
+ const ux=Math.max(0,gw/2-vw),uy=Math.max(0,gh/2-vh);
+ cx=Math.min(mx+ux,Math.max(mx-ux,cx+sh))-sh;cy=Math.min(my+uy,Math.max(my-uy,cy));
+}
+let raf=0;function draw(){if(!raf)raf=requestAnimationFrame(frame)}
+function drawDots(){
+ const z=s/s0;
+ if(gl){
+  gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);if(!N)return;
+  gl.uniform2f(U.ctr,cx,cy);gl.uniform2f(U.hv,W/2,H/2);gl.uniform1f(U.s,s);
+  const px=Math.max(1,Math.min(14,dotSize*Math.pow(z,.55)))*DPR;
+  gl.uniform1f(U.sz,px);gl.uniform1f(U.rnd,px>3?1:0);
+  gl.uniform1f(U.a,Math.min(.95,.6+z*.05));
+  gl.uniform1fv(uvis,new Float32Array(vis));
+  gl.drawArrays(gl.POINTS,0,N);
+  const err=gl.getError();if(err&&err!==gl.CONTEXT_LOST_WEBGL)throw new Error('WebGL error '+err);
+ }else if(N&&dctx){
+  const cw=glc.width,ch=glc.height,img=dctx.createImageData(cw,ch),d=img.data;
+  const r=Math.max(1,Math.round(Math.min(14,dotSize*Math.pow(z,.55))*DPR)),k=s*DPR,ox=(W/2-cx*s)*DPR,oy=(H/2-cy*s)*DPR,al=Math.round(Math.min(.95,.6+z*.05)*255);
+  for(let i=0;i<N;i++){const c=CAT[i];if(!vis[c])continue;const x=(POS[2*i]*k+ox)|0,y=(POS[2*i+1]*k+oy)|0;if(x<0||y<0||x+r>cw||y+r>ch)continue;const col=RGB[c];
+   for(let yy=y;yy<y+r;yy++){let o=(yy*cw+x)*4;for(let xx=0;xx<r;xx++,o+=4){d[o]=col[0];d[o+1]=col[1];d[o+2]=col[2];d[o+3]=al}}}
+  dctx.putImageData(img,0,0);
+ }
+}
+function frame(){
+ raf=0;clampView();
+ bctx.setTransform(1,0,0,1,0,0);bctx.fillStyle='#000';bctx.fillRect(0,0,base.width,base.height);
+ if(landPath){
+  const k=s*DPR;bctx.setTransform(k,0,0,k,(W/2-cx*s)*DPR,(H/2-cy*s)*DPR);
+  bctx.fillStyle='#16171b';bctx.fill(landPath,'evenodd');
+  if(s/s0>2.2){bctx.strokeStyle='#26282e';bctx.lineWidth=1/s;bctx.stroke(landPath)}
+ }
+ try{drawDots()}catch(e){console.warn('WebGL 繪圖失敗，改用 2D',e);use2d();try{drawDots()}catch(e2){}}
+ tctx.setTransform(1,0,0,1,0,0);tctx.clearRect(0,0,top.width,top.height);
+ if(sel){const k=s*DPR;tctx.setTransform(k,0,0,k,(W/2-cx*s)*DPR,(H/2-cy*s)*DPR);tctx.strokeStyle='#fff';tctx.lineWidth=2/s;tctx.stroke(sel.path)}
+ if(meta){
+  tctx.setTransform(DPR,0,0,DPR,0,0);tctx.textAlign='center';tctx.textBaseline='middle';
+  const z=s/s0;
+  for(const [t,u,v,lv] of LBL){
+   if(lv===1&&z<CITY.l1)continue;if(lv===0&&(z>5||z<0.9&&W<700))continue;
+   const x=(u-cx)*s+W/2,y=(v-cy)*s+H/2;
+   if(x<-80||y<-20||x>W+80||y>H+20)continue;
+   tctx.font=lv===1?'700 13px "Noto Sans TC",sans-serif':'900 14px "Noto Sans TC",sans-serif';
+   tctx.lineWidth=4;tctx.strokeStyle='rgba(0,0,0,.85)';tctx.strokeText(t,x,y);
+   tctx.fillStyle=lv===1?'rgba(255,255,255,.85)':'rgba(255,255,255,.95)';tctx.fillText(t,x,y);
+  }
+ }
+}
+
+const ptrs=new Map();let moved=0,pinch0=null;
+function zoomAt(f,x,y){const ns=Math.max(s0*.1,Math.min(s0*80,s*f));f=ns/s;cx+=(x-W/2)/s*(1-1/f);cy+=(y-H/2)/s*(1-1/f);s=ns;draw()}
+map.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*(e.deltaMode?0.05:0.0018)),e.offsetX,e.offsetY)},{passive:false});
+map.addEventListener('pointerdown',e=>{map.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.offsetX,y:e.offsetY});moved=0;map.classList.add('drag');if(ptrs.size===2)pinch0=null});
+map.addEventListener('pointermove',e=>{
+ const p=ptrs.get(e.pointerId);if(!p)return;
+ if(ptrs.size===1){const dx=e.offsetX-p.x,dy=e.offsetY-p.y;moved+=Math.abs(dx)+Math.abs(dy);cx-=dx/s;cy-=dy/s;draw()}
+ p.x=e.offsetX;p.y=e.offsetY;
+ if(ptrs.size===2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+  if(pinch0){zoomAt(d/pinch0.d,mx,my);cx-=(mx-pinch0.x)/s;cy-=(my-pinch0.y)/s}pinch0={d,x:mx,y:my};moved=99}
+});
+function up(e){if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);pinch0=null;if(!ptrs.size){map.classList.remove('drag');if(moved<6&&e.type==='pointerup')pick(e.offsetX,e.offsetY)}}
+map.addEventListener('pointerup',up);map.addEventListener('pointercancel',up);
+map.addEventListener('dblclick',e=>zoomAt(2,e.offsetX,e.offsetY));
+$('zin').onclick=()=>zoomAt(1.6,W/2,H/2);$('zout').onclick=()=>zoomAt(1/1.6,W/2,H/2);
+$('zreset').onclick=()=>{goHome();draw()};
+$('legend').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;vis[i]=vis[i]?0:1;b.setAttribute('aria-pressed',!!vis[i]);draw()});
+$('all').onclick=()=>{vis.fill(1);document.querySelectorAll('#legend button').forEach(b=>b.setAttribute('aria-pressed','true'));draw()};
+$('none').onclick=()=>{vis.fill(0);document.querySelectorAll('#legend button').forEach(b=>b.setAttribute('aria-pressed','false'));draw()};
+$('size').oninput=e=>{dotSize=+e.target.value;draw()};
+$('toggle').onclick=()=>{const p=$('panel');const m=p.classList.toggle('min');$('toggle').textContent=m?'圖例':'收合';$('toggle').setAttribute('aria-expanded',!m)};
+if(matchMedia('(max-width:640px)').matches)$('toggle').click();
+new ResizeObserver(resize).observe(map);
+
+const hit=document.createElement('canvas').getContext('2d');
+function pick(x,y){
+ const u=(x-W/2)/s+cx,v=(y-H/2)/s+cy;sel=null;
+ for(const t of tracts){if(u<t.b[0]||u>t.b[2]||v<t.b[1]||v>t.b[3])continue;if(hit.isPointInPath(t.path,u,v,'evenodd')){sel=t;break}}
+ const box=$('info');
+ if(!sel){box.style.display='none';draw();return}
+ const cs=sel.c.reduce((a,b)=>a+b,0)||1,pop=sel.p||1;
+ const det=sel.d.map((v,i)=>[v,i]).filter(a=>a[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,8);
+ box.innerHTML=`<h2>${esc(sel.n)}</h2><div class="meta">${esc(SA4[sel.bo]||sel.bo.replace(/^Sydney - /,''))}・${esc(sel.w)}・SA2 ${esc(sel.id)}・人口 ${sel.p.toLocaleString()} 人</div>`+
+  CATS.map((c,i)=>{const p=sel.c[i]/cs*100;return `<div class="r"><span>${c.n}</span><span class="t"><i style="width:${p.toFixed(1)}%;background:${c.c}"></i></span><span class="v">${p.toFixed(1)}%</span></div>`}).join('')+
+  `<h3>申報各祖籍的居民（可複選，占總人口）</h3>`+det.map(([v,i])=>`<div class="d"><b style="background:${CATS[DET[i][1]].c}"></b><span>${DET[i][0]}</span><span>${v.toLocaleString()} 人・${(v/pop*100).toFixed(1)}%</span></div>`).join('')+
+  `<div class="row" style="margin-top:8px"><button class="btn" id="close">關閉</button></div>`;
+ box.style.display='block';$('close').onclick=()=>{sel=null;box.style.display='none';draw()};draw();
+}
+
+async function getBytes(url,onp){
+ const r=await fetch(url);if(!r.ok)throw new Error(url+' HTTP '+r.status);const len=+r.headers.get('content-length')||0;
+ if(!r.body)return new Uint8Array(await r.arrayBuffer());
+ const rd=r.body.getReader();const parts=[];let got=0;
+ for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onp(got,len)}
+ const out=new Uint8Array(got);let o=0;for(const p of parts){out.set(p,o);o+=p.length}return out;
+}
+const mb=b=>(b/1048576).toFixed(1);let loadSeq=0;
+function bufs(){if(!U.b1){U.b1=gl.createBuffer();U.b2=gl.createBuffer()}}
+async function fetchCity(c){
+ if(CACHE[c.k])return CACHE[c.k];
+ const [tb,db0]=await Promise.all([getBytes(c.k+'.json',()=>{}),getBytes(c.k+'.b64.txt',(g,l)=>{$('load').textContent=`正在載入${c.n}的人口點… ${mb(g)}${l?' / '+mb(l):''} MB`})]);
+ const m=JSON.parse(new TextDecoder().decode(tb));
+ m.gw=(m.bbox[2]-m.bbox[0])*m.k*m.sc;m.gh=(m.bbox[3]-m.bbox[1])*m.sc;
+ const bin=atob(new TextDecoder().decode(db0).trim());const db=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)db[i]=bin.charCodeAt(i);
+ const land=new Path2D(),tot=new Array(NC).fill(0);
+ const trs=m.tracts.map(t=>{const p=new Path2D();let b=[1e9,1e9,-1e9,-1e9];
+  for(const r of t.r){for(let i=0;i<r.length;i+=2){const x=r[i],y=r[i+1];i?p.lineTo(x,y):p.moveTo(x,y);if(x<b[0])b[0]=x;if(y<b[1])b[1]=y;if(x>b[2])b[2]=x;if(y>b[3])b[3]=y}p.closePath()}
+  land.addPath(p);t.c.forEach((v,i)=>tot[i]+=v);return {id:t.id,n:t.n,w:t.w,bo:t.b,p:t.p,c:t.c,d:t.d,path:p,b}});
+ tot.sum=tot.reduce((a,b)=>a+b,0);delete m.tracts;
+ return CACHE[c.k]={m,land,trs,tot,pos:new Uint16Array(db.buffer,0,m.n*2),cat:new Uint8Array(db.buffer,m.n*4,m.n)};
+}
+async function showCity(k){
+ const c=CITIES.find(x=>x.k===k)||CITIES[0],seq=++loadSeq;
+ $('city').value=c.k;$('load').classList.remove('done');$('load').textContent=`正在載入${c.n}的人口點…`;
+ try{
+  const d=await fetchCity(c);if(seq!==loadSeq)return;
+  CITY=c;HOME=c.home;meta=d.m;landPath=d.land;tracts=d.trs;POS=d.pos;CAT=d.cat;N=meta.n;sel=null;$('info').style.display='none';
+  renderLegend(d.tot);
+  $('sub').textContent=`2021 年澳洲人口普查・${c.g}・依「祖籍」分類・每一點約代表 10 位居民・共 ${N.toLocaleString()} 點`;
+  LBL=c.labs.map(([t,ref,lv])=>{const ll=Array.isArray(ref)?ref:meta.cen[ref];if(!ll)return null;const [u,v]=proj(ll[0],ll[1]);return [t,u,v,lv]}).filter(Boolean);
+  if(gl){try{bufs();gl.bindBuffer(gl.ARRAY_BUFFER,U.b1);gl.bufferData(gl.ARRAY_BUFFER,POS,gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.UNSIGNED_SHORT,false,0,0);
+   gl.bindBuffer(gl.ARRAY_BUFFER,U.b2);gl.bufferData(gl.ARRAY_BUFFER,CAT,gl.STATIC_DRAW);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,1,gl.UNSIGNED_BYTE,false,0,0);
+   const err=gl.getError();if(err)throw new Error('WebGL error '+err)}catch(e){console.warn('WebGL 上傳失敗，改用 2D',e);use2d()}}
+  s=s0;resize();goHome();
+  if(location.hash!=='#'+c.k&&!force2d)try{history.replaceState(null,'','#'+c.k)}catch(e){}
+  $('load').classList.add('done');draw();
+ }catch(err){$('load').textContent='資料載入失敗，請重新整理頁面。（'+(err&&err.message||err)+'）'}
+}
+$('city').innerHTML=CITIES.map(c=>`<option value="${c.k}">${c.n}</option>`).join('');
+$('city').onchange=e=>showCity(e.target.value);
+addEventListener('hashchange',()=>{const k=location.hash.slice(1);if(CITIES.some(c=>c.k===k)&&k!==CITY.k)showCity(k)});
+showCity(location.hash.slice(1));
+}
+</script>
+</body>
+</html>
