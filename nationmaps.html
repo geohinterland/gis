@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>國家填圖出題工具</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+  :root{
+    --bg:#f6f4ef; --panel:#ffffff; --ink:#1f2a33; --muted:#6b7680; --line:#e2ddd3;
+    --accent:#1f6f8b; --accent-soft:#e3f0f4; --warn:#b5542b; --hl:#fde9a6;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+  header.top{display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+  header.top h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.02em}
+  header.top .sub{color:var(--muted);font-size:13px}
+  .app{display:grid;grid-template-columns:330px 1fr;min-height:calc(100% - 55px)}
+  aside{background:var(--panel);border-right:1px solid var(--line);padding:14px 16px 30px;overflow:auto;max-height:calc(100vh - 55px);position:sticky;top:0}
+  main{padding:16px 20px 40px;min-width:0}
+  .step{margin-bottom:18px}
+  .step h2{font-size:14px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+  .step h2 .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px}
+  .conts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .conts button{padding:8px 4px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer;font:inherit;color:var(--ink)}
+  .conts button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+  .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .btn{padding:7px 12px;border:1px solid var(--line);background:#fff;border-radius:7px;cursor:pointer;font:inherit;color:var(--ink)}
+  .btn:hover{border-color:var(--accent)}
+  .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700}
+  .btn.small{padding:4px 8px;font-size:12px}
+  .btn:disabled{opacity:.5;cursor:default}
+  .clist{border:1px solid var(--line);border-radius:8px;max-height:46vh;overflow:auto;margin-top:8px}
+  .grp{border-bottom:1px solid var(--line)}
+  .grp:last-child{border-bottom:0}
+  .grp-h{display:flex;align-items:center;gap:6px;padding:6px 10px;background:#faf8f4;font-weight:700;position:sticky;top:0;z-index:1}
+  .grp-h .cnt{margin-left:auto;color:var(--muted);font-weight:400;font-size:12px}
+  .grp-b{display:grid;grid-template-columns:1fr 1fr;padding:4px 6px 6px}
+  .grp-b label{display:flex;align-items:center;gap:5px;padding:3px 4px;border-radius:5px;cursor:pointer;font-size:13px}
+  .grp-b label:hover{background:var(--accent-soft)}
+  .grp-b label.nogeo{color:var(--warn)}
+  .muted{color:var(--muted);font-size:12px}
+  .field{display:grid;grid-template-columns:82px 1fr;gap:6px;align-items:center;margin:6px 0}
+  .field input[type=text],.field select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+  .seg button{border:0;background:#fff;padding:6px 10px;font:inherit;cursor:pointer;color:var(--ink)}
+  .seg button+button{border-left:1px solid var(--line)}
+  .seg button.on{background:var(--accent);color:#fff}
+  .checks label{display:flex;gap:6px;align-items:center;margin:4px 0;cursor:pointer}
+  .tabs{display:flex;gap:4px;margin-bottom:10px;align-items:center;flex-wrap:wrap}
+  .tabs .tab{padding:7px 14px;border-radius:8px 8px 0 0;border:1px solid var(--line);border-bottom:0;background:#efebe3;cursor:pointer;font:inherit;color:var(--ink)}
+  .tabs .tab.on{background:var(--panel);font-weight:700}
+  .tabs .spacer{flex:1}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+  #mapWrap svg{width:100%;height:auto;display:block;touch-action:none;user-select:none}
+  #mapWrap .lbl{cursor:grab}
+  #mapWrap .lbl:active{cursor:grabbing}
+  #mapWrap path.ct{cursor:pointer}
+  #mapWrap path.ct:hover{filter:brightness(.93)}
+  .hint{color:var(--muted);font-size:12.5px;margin:8px 2px 0}
+  .tablePrev{margin-top:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 14px}
+  .tablePrev div{display:flex;gap:8px;border-bottom:1px dotted var(--line);padding:2px 0}
+  .tablePrev b{min-width:24px;text-align:right;color:var(--accent)}
+  #pagePrev{display:flex;flex-direction:column;align-items:center;gap:16px}
+  #pagePrev svg{background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.12);max-width:100%;height:auto}
+  .status{padding:10px 12px;border-radius:8px;background:var(--accent-soft);color:var(--ink);margin-bottom:10px;font-size:13px}
+  .status.err{background:#fbe6dc;color:#7a2e10}
+  .dl{display:flex;flex-direction:column;gap:8px}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1f2a33;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:50}
+  .toast.show{opacity:1}
+  .credit{color:var(--muted);font-size:11px;margin-top:20px;line-height:1.5}
+  #tip{position:fixed;pointer-events:none;background:#1f2a33;color:#fff;padding:3px 8px;border-radius:5px;font-size:12px;display:none;z-index:40}
+  @media (max-width:900px){.app{grid-template-columns:1fr}aside{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>國家填圖出題工具</h1>
+  <span class="sub">選洲別 → 勾選要考的國家 → 亂數編號 → 輸出 A4／A3 PDF</span>
+</header>
+<div class="app">
+<aside>
+  <div class="step">
+    <h2><span class="n">1</span>選擇洲別</h2>
+    <div class="conts" id="conts"></div>
+  </div>
+
+  <div class="step">
+    <h2><span class="n">2</span>勾選要考的國家</h2>
+    <div class="row">
+      <button class="btn small" id="allOn">全選</button>
+      <button class="btn small" id="allOff">全不選</button>
+      <span class="muted" id="selCount"></span>
+    </div>
+    <div class="clist" id="clist"></div>
+    <div class="muted" style="margin-top:6px">也可以直接點地圖上的國家來勾選或取消。</div>
+  </div>
+
+  <div class="step">
+    <h2><span class="n">3</span>編號與版面</h2>
+    <div class="row" style="margin-bottom:8px">
+      <button class="btn primary" id="shuffle">重新亂數編號</button>
+      <button class="btn" id="relayout" title="清除手動拖曳，重新自動排列編號位置">重排編號位置</button>
+    </div>
+    <div class="field"><span>標題</span><input type="text" id="title"></div>
+    <div class="field"><span>紙張</span>
+      <div class="seg" id="paperSeg"><button data-v="A4" class="on">A4</button><button data-v="A3">A3</button></div>
+    </div>
+    <div class="field"><span>方向</span>
+      <div class="seg" id="orientSeg"><button data-v="auto" class="on">自動</button><button data-v="landscape">橫式</button><button data-v="portrait">直式</button></div>
+    </div>
+    <div class="field"><span>表格位置</span>
+      <select id="tablePos">
+        <option value="auto">自動（同頁放得下就同頁）</option>
+        <option value="right">地圖右側</option>
+        <option value="bottom">地圖下方</option>
+        <option value="page2">另起一頁</option>
+      </select>
+    </div>
+    <div class="field"><span>作答格大小</span>
+      <div class="seg" id="cellSeg"><button data-v="M">標準</button><button data-v="L" class="on">大</button><button data-v="XL">特大</button></div>
+    </div>
+    <div class="field"><span>編號大小</span><input type="range" id="fontSize" min="6" max="14" step="0.5" value="9"></div>
+    <div class="checks">
+      <label><input type="checkbox" id="optHL" checked> 出題國家加淺色底</label>
+      <label><input type="checkbox" id="optOcean" checked> 海洋加淺藍底</label>
+      <label><input type="checkbox" id="optName" checked> 顯示班級／座號／姓名欄</label>
+      <label><input type="checkbox" id="optBank"> 附國名選項（詞庫，亂序）</label>
+    </div>
+  </div>
+
+  <div class="step">
+    <h2><span class="n">4</span>輸出 PDF</h2>
+    <div class="dl">
+      <button class="btn primary" id="pdfStudent">下載學生版 PDF</button>
+      <button class="btn" id="pdfAnswer">下載解答版 PDF</button>
+      <button class="btn" id="pdfBoth">下載學生版＋解答（同一檔）</button>
+      <span class="muted" id="dlNote"></span>
+    </div>
+  </div>
+
+  <div class="credit">
+    國界資料：amCharts geodata（Natural Earth 衍生），於瀏覽器即時載入。太小而看不清楚的國家（如新加坡、摩納哥、太平洋島國）會以小圓圈標示位置。國界與分區依一般教科書慣例，教師可自行取捨。
+  </div>
+</aside>
+
+<main>
+  <div id="status" class="status">正在載入世界地圖資料…</div>
+  <div class="tabs">
+    <button class="tab on" data-tab="edit">地圖編輯</button>
+    <button class="tab" data-tab="prev">列印預覽</button>
+    <span class="spacer"></span>
+    <span class="muted" id="prevInfo"></span>
+  </div>
+  <div id="tab-edit" class="card">
+    <div id="mapWrap"></div>
+    <div class="hint">提示：數字可以直接拖曳到更合適的位置；拖離國家時會自動加上指引線。滑過國家可看名稱，點擊可加入或移除出題。</div>
+    <div class="tablePrev" id="tablePrev"></div>
+  </div>
+  <div id="tab-prev" class="card" style="display:none">
+    <div class="row" style="margin-bottom:10px">
+      <div class="seg" id="prevSeg"><button data-v="student" class="on">學生版</button><button data-v="answer">解答版</button></div>
+    </div>
+    <div id="pagePrev"></div>
+  </div>
+</main>
+</div>
+<div id="tip"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ======================= 國家資料 =======================
+   格式：ISO2,ISO3,中文名,緯度,經度（經緯度僅作為無邊界資料時的備援位置） */
+const CONTINENTS = {
+  asia: { name:'亞洲', center:[92,25], bbox:[[25,-11],[148,55]], groups:{
+    '東亞':'CN,CHN,中國,35,103;JP,JPN,日本,36.5,138.5;KR,KOR,南韓,36.5,127.8;KP,PRK,北韓,40.2,127.2;MN,MNG,蒙古,46.8,103;TW,TWN,臺灣,23.7,121',
+    '東南亞':'PH,PHL,菲律賓,12.5,122;VN,VNM,越南,15.5,106.5;LA,LAO,寮國,19,102.5;KH,KHM,柬埔寨,12.6,104.9;TH,THA,泰國,15.5,101;MM,MMR,緬甸,21,96;MY,MYS,馬來西亞,3.5,102;SG,SGP,新加坡,1.35,103.82;BN,BRN,汶萊,4.5,114.7;ID,IDN,印尼,-2.5,118;TL,TLS,東帝汶,-8.8,125.8',
+    '南亞':'IN,IND,印度,22,79;PK,PAK,巴基斯坦,30,70;BD,BGD,孟加拉,23.8,90.3;LK,LKA,斯里蘭卡,7.8,80.7;NP,NPL,尼泊爾,28.3,84;BT,BTN,不丹,27.4,90.4;MV,MDV,馬爾地夫,3.2,73.2;AF,AFG,阿富汗,33.9,67.7',
+    '中亞':'KZ,KAZ,哈薩克,48,67;UZ,UZB,烏茲別克,41.4,64.6;TM,TKM,土庫曼,39,59.5;KG,KGZ,吉爾吉斯,41.5,74.6;TJ,TJK,塔吉克,38.8,71',
+    '西亞':'IR,IRN,伊朗,32.5,54;IQ,IRQ,伊拉克,33,43.7;SY,SYR,敘利亞,35,38.5;LB,LBN,黎巴嫩,33.9,35.9;IL,ISR,以色列,31.4,34.9;PS,PSE,巴勒斯坦,31.9,35.2;JO,JOR,約旦,31,36.5;SA,SAU,沙烏地阿拉伯,24,45;YE,YEM,葉門,15.6,47.5;OM,OMN,阿曼,21,57;AE,ARE,阿拉伯聯合大公國,23.9,54;QA,QAT,卡達,25.3,51.2;BH,BHR,巴林,26.05,50.55;KW,KWT,科威特,29.3,47.6;TR,TUR,土耳其,39,35;CY,CYP,賽普勒斯,35,33.2;GE,GEO,喬治亞,42.2,43.5;AM,ARM,亞美尼亞,40.2,45;AZ,AZE,亞塞拜然,40.3,47.7'
+  }},
+  europe: { name:'歐洲', center:[15,53], bbox:[[-25,34],[55,71]], groups:{
+    '北歐':'IS,ISL,冰島,64.9,-18.6;NO,NOR,挪威,61.5,9;SE,SWE,瑞典,62.5,16;FI,FIN,芬蘭,63,26;DK,DNK,丹麥,56,9.3;EE,EST,愛沙尼亞,58.7,25.5;LV,LVA,拉脫維亞,56.9,24.9;LT,LTU,立陶宛,55.3,23.9',
+    '西歐':'GB,GBR,英國,53,-1.8;IE,IRL,愛爾蘭,53.2,-8;FR,FRA,法國,46.6,2.4;NL,NLD,荷蘭,52.2,5.6;BE,BEL,比利時,50.6,4.6;LU,LUX,盧森堡,49.8,6.1;MC,MCO,摩納哥,43.74,7.42',
+    '中歐':'DE,DEU,德國,51.1,10.4;PL,POL,波蘭,52,19.4;CZ,CZE,捷克,49.8,15.5;SK,SVK,斯洛伐克,48.7,19.5;HU,HUN,匈牙利,47.2,19.4;AT,AUT,奧地利,47.6,14.1;CH,CHE,瑞士,46.8,8.2;LI,LIE,列支敦斯登,47.15,9.55',
+    '南歐':'ES,ESP,西班牙,40.2,-3.7;PT,PRT,葡萄牙,39.6,-8;IT,ITA,義大利,42.8,12.5;MT,MLT,馬爾他,35.9,14.4;AD,AND,安道爾,42.55,1.58;SM,SMR,聖馬利諾,43.94,12.46;VA,VAT,梵蒂岡,41.9,12.45;GR,GRC,希臘,39.5,22;AL,ALB,阿爾巴尼亞,41.1,20.1;MK,MKD,北馬其頓,41.6,21.7;ME,MNE,蒙特內哥羅,42.7,19.3;RS,SRB,塞爾維亞,44,20.9;XK,XKX,科索沃,42.6,20.9;BA,BIH,波士尼亞與赫塞哥維納,44.2,17.8;HR,HRV,克羅埃西亞,45.3,15.8;SI,SVN,斯洛維尼亞,46.1,14.8',
+    '東歐':'RU,RUS,俄羅斯,58,50;UA,UKR,烏克蘭,49,31.4;BY,BLR,白俄羅斯,53.7,28;MD,MDA,摩爾多瓦,47.2,28.5;RO,ROU,羅馬尼亞,45.9,24.9;BG,BGR,保加利亞,42.7,25.3'
+  }},
+  africa: { name:'非洲', center:[17,2], bbox:[[-26,-36],[58,38]], groups:{
+    '北非':'EG,EGY,埃及,26.8,30.8;LY,LBY,利比亞,27,17;TN,TUN,突尼西亞,34,9.5;DZ,DZA,阿爾及利亞,28,2.6;MA,MAR,摩洛哥,31.8,-7;SD,SDN,蘇丹,15.5,30',
+    '西非':'MR,MRT,茅利塔尼亞,20.3,-10.3;ML,MLI,馬利,17.6,-2;NE,NER,尼日,17.6,8.1;SN,SEN,塞內加爾,14.5,-14.5;GM,GMB,甘比亞,13.45,-15.3;GW,GNB,幾內亞比索,11.8,-15.2;GN,GIN,幾內亞,10.4,-10.9;SL,SLE,獅子山,8.5,-11.8;LR,LBR,賴比瑞亞,6.4,-9.4;CI,CIV,象牙海岸,7.5,-5.5;BF,BFA,布吉納法索,12.2,-1.6;GH,GHA,迦納,7.9,-1;TG,TGO,多哥,8.6,0.8;BJ,BEN,貝南,9.3,2.3;NG,NGA,奈及利亞,9.1,8.7;CV,CPV,維德角,15.1,-23.6',
+    '中非':'TD,TCD,查德,15.5,18.7;CF,CAF,中非,6.6,20.9;CM,CMR,喀麥隆,7.4,12.4;GQ,GNQ,赤道幾內亞,1.6,10.3;GA,GAB,加彭,-0.8,11.6;CG,COG,剛果共和國,-0.7,15.2;CD,COD,剛果民主共和國,-2.9,23.7;ST,STP,聖多美普林西比,0.2,6.6;AO,AGO,安哥拉,-12.3,17.5',
+    '東非':'SS,SSD,南蘇丹,7.3,30.3;ER,ERI,厄利垂亞,15.2,39.8;DJ,DJI,吉布地,11.8,42.6;ET,ETH,衣索比亞,9.1,40.5;SO,SOM,索馬利亞,5.2,46.2;KE,KEN,肯亞,0,37.9;UG,UGA,烏干達,1.4,32.3;RW,RWA,盧安達,-2,29.9;BI,BDI,蒲隆地,-3.4,29.9;TZ,TZA,坦尚尼亞,-6.4,34.9;MW,MWI,馬拉威,-13.3,34.3;MZ,MOZ,莫三比克,-18.7,35.5;ZM,ZMB,尚比亞,-13.1,27.8;ZW,ZWE,辛巴威,-19,29.2;MG,MDG,馬達加斯加,-19,46.9;KM,COM,葛摩,-11.9,43.9;MU,MUS,模里西斯,-20.3,57.6;SC,SYC,塞席爾,-4.6,55.5',
+    '南部非洲':'ZA,ZAF,南非,-30.6,22.9;LS,LSO,賴索托,-29.6,28.2;SZ,SWZ,史瓦帝尼,-26.5,31.5;BW,BWA,波札那,-22.3,24.7;NA,NAM,納米比亞,-22.9,18.5'
+  }},
+  latam: { name:'中南美洲', center:[-78,-8], bbox:[[-118,-56],[-33,33]], groups:{
+    '墨西哥與中美洲':'MX,MEX,墨西哥,23.6,-102.5;GT,GTM,瓜地馬拉,15.8,-90.2;BZ,BLZ,貝里斯,17.2,-88.5;SV,SLV,薩爾瓦多,13.8,-88.9;HN,HND,宏都拉斯,15.2,-86.2;NI,NIC,尼加拉瓜,12.9,-85.2;CR,CRI,哥斯大黎加,9.7,-83.8;PA,PAN,巴拿馬,8.5,-80.8',
+    '加勒比海':'CU,CUB,古巴,21.5,-79.5;JM,JAM,牙買加,18.1,-77.3;HT,HTI,海地,19,-72.3;DO,DOM,多明尼加,18.7,-70.2;BS,BHS,巴哈馬,24.3,-76.5;TT,TTO,千里達及托巴哥,10.7,-61.2;BB,BRB,巴貝多,13.19,-59.54;LC,LCA,聖露西亞,13.9,-60.97;VC,VCT,聖文森及格瑞那丁,13.25,-61.2;GD,GRD,格瑞那達,12.1,-61.68;DM,DMA,多米尼克,15.4,-61.37;AG,ATG,安地卡及巴布達,17.1,-61.8;KN,KNA,聖克里斯多福及尼維斯,17.3,-62.75',
+    '南美洲':'CO,COL,哥倫比亞,4.6,-74.3;VE,VEN,委內瑞拉,7,-66;GY,GUY,蓋亞那,5,-58.9;SR,SUR,蘇利南,4,-56;EC,ECU,厄瓜多,-1.8,-78.2;PE,PER,秘魯,-9.2,-75;BO,BOL,玻利維亞,-16.3,-63.6;BR,BRA,巴西,-10,-52;PY,PRY,巴拉圭,-23.4,-58.4;UY,URY,烏拉圭,-32.8,-56;AR,ARG,阿根廷,-35,-65;CL,CHL,智利,-30,-71'
+  }},
+  namerica: { name:'北美洲', center:[-100,50], bbox:[[-170,18],[-50,74]], groups:{
+    '北美洲':'US,USA,美國,39,-98;CA,CAN,加拿大,58,-100'
+  }},
+  oceania: { name:'大洋洲', center:[160,-15], bbox:[[110,-48],[200,15]], groups:{
+    '澳紐':'AU,AUS,澳洲,-25,134;NZ,NZL,紐西蘭,-41.5,172.5',
+    '美拉尼西亞':'PG,PNG,巴布亞紐幾內亞,-6.5,145;SB,SLB,索羅門群島,-9.2,160;VU,VUT,萬那杜,-16,167.5;FJ,FJI,斐濟,-17.8,178',
+    '密克羅尼西亞':'PW,PLW,帛琉,7.5,134.6;FM,FSM,密克羅尼西亞聯邦,6.9,158.2;MH,MHL,馬紹爾群島,7.1,171.2;NR,NRU,諾魯,-0.53,166.93;KI,KIR,吉里巴斯,1.4,173',
+    '玻里尼西亞':'TV,TUV,吐瓦魯,-8.5,179.2;WS,WSM,薩摩亞,-13.75,-172.1;TO,TON,東加,-21.2,-175.2'
+  }}
+};
+const COUNTRY = {};   // iso2 -> {iso2, iso3, name, lat, lon, cont, group}
+const ISO3TO2 = {};
+for (const [ck, c] of Object.entries(CONTINENTS)) {
+  c.list = [];
+  for (const [g, s] of Object.entries(c.groups)) {
+    for (const item of s.split(';')) {
+      const [iso2, iso3, name, lat, lon] = item.split(',');
+      const rec = {iso2, iso3, name, lat:+lat, lon:+lon, cont:ck, group:g};
+      COUNTRY[iso2] = rec; ISO3TO2[iso3] = iso2; c.list.push(rec);
+    }
+  }
+}
+
+/* ======================= 外部程式庫載入 ======================= */
+function loadScript(src){
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = src; s.async = true;
+    s.onload = () => res(src); s.onerror = () => rej(new Error(src));
+    document.head.appendChild(s);
+  });
+}
+async function loadFirst(urls, test){
+  for (const u of urls){
+    try { await loadScript(u); if (test()) return u; } catch(e){}
+  }
+  throw new Error('無法載入：' + urls[0]);
+}
+async function loadLibs(){
+  await loadFirst([
+    'https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js',
+    'https://cdn.jsdelivr.net/npm/d3@7.8.5/dist/d3.min.js',
+    'https://unpkg.com/d3@7.8.5/dist/d3.min.js'
+  ], () => !!window.d3);
+  // 世界國界（GeoJSON，以 ISO2 為 id）
+  let world = null;
+  const geoSources = [
+    ['https://cdn.jsdelivr.net/npm/@amcharts/amcharts5-geodata@5/dist/worldLow.js', 'am5geodata_worldLow'],
+    ['https://unpkg.com/@amcharts/amcharts5-geodata@5/dist/worldLow.js', 'am5geodata_worldLow'],
+    ['https://cdn.jsdelivr.net/npm/@amcharts/amcharts5@5/dist/geodata/worldLow.js', 'am5geodata_worldLow'],
+    ['https://unpkg.com/@amcharts/amcharts4-geodata@4/dist/script/worldLow.js', 'am4geodata_worldLow'],
+  ];
+  for (const [u, v] of geoSources){
+    try { await loadScript(u); } catch(e){ continue; }
+    if (window[v] && window[v].features){ world = {type:'FeatureCollection', features: window[v].features.map(f => ({type:'Feature', id:String((f.properties && f.properties.id) || f.id || ''), properties:{name:(f.properties && f.properties.name) || ''}, geometry:f.geometry}))}; break; }
+  }
+  if (!world){
+    // 備援：datamaps（MIT），內含 topojson，以 ISO3 為 id
+    try {
+      await loadFirst(['https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js','https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js'], () => !!window.topojson);
+      window.Datamap = window.Datamap || undefined;
+      await loadFirst(['https://cdnjs.cloudflare.com/ajax/libs/datamaps/0.5.9/datamaps.world.hires.min.js','https://cdnjs.cloudflare.com/ajax/libs/datamaps/0.5.9/datamaps.world.min.js'], () => window.Datamap && window.Datamap.prototype.worldTopo);
+      const topo = window.Datamap.prototype.worldTopo;
+      const fc = topojson.feature(topo, topo.objects.world);
+      world = {type:'FeatureCollection', features: fc.features.map(f => ({type:'Feature', id: ISO3TO2[f.id] || f.id, properties:{name:f.properties.name}, geometry:f.geometry}))};
+    } catch(e){}
+  }
+  if (!world) throw new Error('無法載入世界地圖資料，請檢查網路連線後重新整理。');
+  // 修正環繞方向（d3 需要順時針外環），避免整個地球被塗滿
+  for (const f of world.features){
+    if (!f.geometry) continue;
+    if (d3.geoArea(f) > 2*Math.PI){
+      const rev = poly => poly.map(r => r.slice().reverse());
+      if (f.geometry.type === 'Polygon') f.geometry.coordinates = rev(f.geometry.coordinates);
+      else if (f.geometry.type === 'MultiPolygon') f.geometry.coordinates = f.geometry.coordinates.map(rev);
+    }
+  }
+  world.features = world.features.filter(f => f.id !== 'AQ' && f.geometry);
+  return world;
+}
+function loadPdfLib(){
+  if (window.PDFLib) return Promise.resolve();
+  return loadFirst([
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js',
+    'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js',
+    'https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js'
+  ], () => !!window.PDFLib);
+}
+
+/* ======================= 狀態 ======================= */
+const S = {
+  world:null, byId:{},
+  cont:'asia',
+  selected:{},          // cont -> Set(iso2)
+  numbers:{},           // iso2 -> n
+  labels:{},            // iso2 -> {x,y,manual}
+  geo:null,             // 目前洲別的投影快取
+  paper:'A4', orient:'auto', tablePos:'auto',
+  labelPt:9, fsU:16, cell:'L', hl:true, ocean:true, nameLine:true, bank:false,
+  title:'', titleTouched:false,
+  prevMode:'student', bankOrder:[]
+};
+const MAPW = 1000;
+// 作答格實際尺寸（mm）：row 列高、num 編號欄寬、name 國名欄寬
+const CELLS = { M:{row:8.5, num:10, name:38}, L:{row:10.5, num:11, name:46}, XL:{row:12.5, num:12, name:56} };
+const FONT = "'Noto Sans TC','Microsoft JhengHei','PingFang TC','Heiti TC','Noto Sans CJK TC',sans-serif";
+
+/* ======================= 投影與幾何 ======================= */
+function buildGeo(){
+  const c = CONTINENTS[S.cont];
+  const [[x0,y0],[x1,y1]] = c.bbox;
+  const pts = [];
+  for (let x=x0; x<=x1; x+=1){ pts.push([x,y0],[x,y1]); }
+  for (let y=y0; y<=y1; y+=1){ pts.push([x0,y],[x1,y]); }
+  const mp = {type:'MultiPoint', coordinates:pts};
+  const proj = d3.geoAzimuthalEqualArea().rotate([-c.center[0], -c.center[1]]).clipAngle(100).precision(0.2);
+  proj.fitWidth(MAPW, mp);
+  const b = d3.geoPath(proj).bounds(mp);
+  const H = Math.ceil(b[1][1]);
+  proj.clipExtent([[0,0],[MAPW,H]]);
+  const path = d3.geoPath(proj);
+  const paths = [];
+  const shapes = {};
+  for (const f of S.world.features){
+    const d = path(f);
+    if (!d) continue;
+    paths.push({id:f.id, d});
+    if (COUNTRY[f.id] && COUNTRY[f.id].cont === S.cont) shapes[f.id] = projectedRings(path, f);
+  }
+  // 各國的標籤錨點
+  const anchors = {};
+  for (const rec of c.list){
+    const rings = shapes[rec.iso2];
+    let a = null;
+    if (rings && rings.length){
+      let area = 0, maxDim = 0;
+      for (const r of rings){ area += Math.abs(ringArea(r)); }
+      const big = rings.reduce((m,r) => Math.abs(ringArea(r)) > Math.abs(ringArea(m)) ? r : m, rings[0]);
+      const bb = ringBBox(big); maxDim = Math.max(bb[2]-bb[0], bb[3]-bb[1]);
+      const p = polylabel(rings, bb, 0.8);
+      const small = area < 90 || maxDim < 9;
+      const pt = small ? ringCentroid(big) : p;
+      a = {x:pt[0], y:pt[1], small, area};
+    } else {
+      const p = proj([rec.lon, rec.lat]);
+      if (p && p[0] >= 0 && p[0] <= MAPW && p[1] >= 0 && p[1] <= H) a = {x:p[0], y:p[1], small:true, area:0, nogeo:true};
+    }
+    if (a) anchors[rec.iso2] = a;
+  }
+  S.geo = {W:MAPW, H, paths, anchors};
+}
+function projectedRings(path, f){
+  const rings = []; let cur = null;
+  const ctx = {
+    beginPath(){}, closePath(){}, arc(){},
+    moveTo(x,y){ cur = [[x,y]]; rings.push(cur); },
+    lineTo(x,y){ cur && cur.push([x,y]); }
+  };
+  path.context(ctx)(f); path.context(null);
+  return rings.filter(r => r.length > 2);
+}
+function ringArea(r){ let a=0; for (let i=0,j=r.length-1;i<r.length;j=i++) a += (r[j][0]*r[i][1] - r[i][0]*r[j][1]); return a/2; }
+function ringBBox(r){ let a=[Infinity,Infinity,-Infinity,-Infinity]; for (const p of r){ if(p[0]<a[0])a[0]=p[0]; if(p[1]<a[1])a[1]=p[1]; if(p[0]>a[2])a[2]=p[0]; if(p[1]>a[3])a[3]=p[1]; } return a; }
+function ringCentroid(r){ let x=0,y=0,a=0; for (let i=0,j=r.length-1;i<r.length;j=i++){ const f=r[j][0]*r[i][1]-r[i][0]*r[j][1]; x+=(r[j][0]+r[i][0])*f; y+=(r[j][1]+r[i][1])*f; a+=f; } if (Math.abs(a)<1e-9){ const b=ringBBox(r); return [(b[0]+b[2])/2,(b[1]+b[3])/2]; } return [x/(3*a), y/(3*a)]; }
+// 簡化版 polylabel：找出多邊形內離邊界最遠的點（奇偶規則，自動處理內陸國造成的洞）
+function polylabel(rings, bb, precision){
+  const [minX,minY,maxX,maxY] = bb;
+  const w = maxX-minX, h = maxY-minY, cs = Math.min(w,h);
+  if (cs <= 0) return [minX,minY];
+  const segs = [];
+  for (const r of rings){ const rb = ringBBox(r); if (rb[2] < minX-w || rb[0] > maxX+w || rb[3] < minY-h || rb[1] > maxY+h) continue; segs.push(r); }
+  function dist(x,y){
+    let inside=false, md=Infinity;
+    for (const r of segs){
+      for (let i=0,j=r.length-1;i<r.length;j=i++){
+        const a=r[i], b=r[j];
+        if ((a[1]>y)!==(b[1]>y) && x < (b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0]) inside=!inside;
+        let px=a[0], py=a[1], dx=b[0]-px, dy=b[1]-py;
+        if (dx||dy){ const t=((x-px)*dx+(y-py)*dy)/(dx*dx+dy*dy); if(t>1){px=b[0];py=b[1];} else if(t>0){px+=dx*t;py+=dy*t;} }
+        const ex=x-px, ey=y-py, d=ex*ex+ey*ey; if (d<md) md=d;
+      }
+    }
+    return (inside?1:-1)*Math.sqrt(md);
+  }
+  const mk = (x,y,hh) => { const d=dist(x,y); return {x,y,h:hh,d,max:d+hh*Math.SQRT2}; };
+  let q = [];
+  let hh = cs/2;
+  // 初始格點最多約 400 個
+  const step = Math.max(cs, Math.sqrt(w*h/400));
+  hh = step/2;
+  for (let x=minX; x<maxX; x+=step) for (let y=minY; y<maxY; y+=step) q.push(mk(x+hh,y+hh,hh));
+  const c = ringCentroid(rings.reduce((m,r)=>Math.abs(ringArea(r))>Math.abs(ringArea(m))?r:m, rings[0]));
+  let best = mk(c[0],c[1],0);
+  const bc = mk(minX+w/2, minY+h/2, 0); if (bc.d > best.d) best = bc;
+  let guard = 0;
+  while (q.length && guard++ < 4000){
+    let mi = 0; for (let i=1;i<q.length;i++) if (q[i].max > q[mi].max) mi = i;
+    const cell = q[mi]; q[mi] = q[q.length-1]; q.pop();
+    if (cell.d > best.d) best = cell;
+    if (cell.max - best.d <= precision) continue;
+    const nh = cell.h/2;
+    q.push(mk(cell.x-nh,cell.y-nh,nh), mk(cell.x+nh,cell.y-nh,nh), mk(cell.x-nh,cell.y+nh,nh), mk(cell.x+nh,cell.y+nh,nh));
+  }
+  return [best.x, best.y];
+}
+
+/* ======================= 編號與標籤配置 ======================= */
+function selSet(){ return S.selected[S.cont]; }
+function selectedList(){ return CONTINENTS[S.cont].list.filter(r => selSet().has(r.iso2) && S.geo.anchors[r.iso2]); }
+function shuffleNumbers(){
+  const list = selectedList().map(r => r.iso2);
+  for (let i=list.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [list[i],list[j]]=[list[j],list[i]]; }
+  S.numbers = {}; list.forEach((iso,i) => S.numbers[iso] = i+1);
+  const names = list.map(iso => COUNTRY[iso].name);
+  for (let i=names.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [names[i],names[j]]=[names[j],names[i]]; }
+  S.bankOrder = names;
+}
+function labelR(){ return S.fsU*0.78; }
+// 編號字級以「列印後的實際大小（pt）」為準，換算成地圖座標單位
+function updateFs(){
+  const L = computeLayout();
+  const sc = L ? L.mapBox.w / S.geo.W : 0.2;
+  S.fsU = S.labelPt * 0.3528 * (S.paper === 'A3' ? 1.15 : 1) / sc;
+}
+function layoutLabels(resetManual){
+  const R = labelR();
+  const A = S.geo.anchors;
+  const nodes = [], obstacles = [];
+  for (const r of selectedList()){
+    const a = A[r.iso2];
+    const old = S.labels[r.iso2];
+    if (old && old.manual && !resetManual){
+      nodes.push({iso:r.iso2, ax:a.x, ay:a.y, x:old.x, y:old.y, fx:old.x, fy:old.y, r:R, manual:true});
+    } else {
+      const off = a.small ? R + 7 : 0;
+      nodes.push({iso:r.iso2, ax:a.x, ay:a.y, x:a.x + off*0.7, y:a.y - off*0.7, r:R});
+    }
+    if (a.small) obstacles.push({obs:true, x:a.x, y:a.y, fx:a.x, fy:a.y, r:5});
+  }
+  const all = nodes.concat(obstacles);
+  const sim = d3.forceSimulation(all)
+    .force('x', d3.forceX(d => d.obs ? d.x : d.ax).strength(d => d.obs ? 0 : 0.18))
+    .force('y', d3.forceY(d => d.obs ? d.y : d.ay).strength(d => d.obs ? 0 : 0.18))
+    .force('collide', d3.forceCollide(d => d.r + 1.5).iterations(3))
+    .alphaDecay(0.02).stop();
+  for (let i=0;i<300;i++){
+    sim.tick();
+    for (const n of nodes){ if (n.manual) continue; n.x = Math.max(R+2, Math.min(S.geo.W-R-2, n.x)); n.y = Math.max(R+2, Math.min(S.geo.H-R-2, n.y)); }
+  }
+  const out = {};
+  for (const n of nodes) out[n.iso] = {x:n.x, y:n.y, manual:!!n.manual};
+  S.labels = out;
+}
+
+/* ======================= 地圖 SVG ======================= */
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function mapInner(interactive){
+  const g = S.geo, set = selSet(), R = labelR(), fs = S.fsU;
+  const out = [];
+  out.push(`<rect x="0" y="0" width="${g.W}" height="${g.H}" fill="${S.ocean ? '#e4f1f8' : '#ffffff'}"/>`);
+  out.push(`<g stroke="#4a4a4a" stroke-width="0.6" stroke-linejoin="round">`);
+  for (const p of g.paths){
+    const rec = COUNTRY[p.id];
+    const inCont = rec && rec.cont === S.cont;
+    const chosen = inCont && set.has(p.id) && S.numbers[p.id];
+    const fill = chosen ? (S.hl ? '#fdf0c2' : '#ffffff') : (inCont ? '#ffffff' : '#ecebe7');
+    const name = rec ? rec.name : (p.id || '');
+    const attrs = interactive ? ` class="${inCont ? 'ct' : ''}" data-iso="${esc(p.id)}" data-name="${esc(name)}"` : '';
+    out.push(`<path d="${p.d}" fill="${fill}"${attrs}/>`);
+  }
+  out.push(`</g>`);
+  // 小國位置圈
+  out.push(`<g fill="${S.hl ? '#fdf0c2' : '#ffffff'}" stroke="#222" stroke-width="0.9">`);
+  for (const iso of Object.keys(S.labels)){
+    const a = g.anchors[iso]; if (!a || !a.small) continue;
+    out.push(`<circle cx="${a.x.toFixed(1)}" cy="${a.y.toFixed(1)}" r="4"/>`);
+  }
+  out.push(`</g>`);
+  // 指引線
+  out.push(`<g stroke="#222" stroke-width="0.9">`);
+  for (const [iso, L] of Object.entries(S.labels)){
+    const a = g.anchors[iso]; if (!a) continue;
+    const [x1,y1,x2,y2,show] = leader(a, L, R);
+    out.push(`<line id="ld-${iso}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${show ? '' : 'visibility="hidden"'}/>`);
+  }
+  out.push(`</g>`);
+  out.push(`<g font-family="${FONT}" font-weight="700" font-size="${fs}" text-anchor="middle">`);
+  for (const [iso, L] of Object.entries(S.labels)){
+    const n = S.numbers[iso]; if (!n) continue;
+    out.push(`<g class="lbl" data-iso="${iso}" transform="translate(${L.x.toFixed(1)},${L.y.toFixed(1)})"><circle r="${R.toFixed(2)}" fill="#fff" stroke="#111" stroke-width="1.3"/><text y="${(fs*0.36).toFixed(2)}" fill="#111">${n}</text></g>`);
+  }
+  out.push(`</g>`);
+  out.push(`<rect x="0.75" y="0.75" width="${g.W-1.5}" height="${g.H-1.5}" fill="none" stroke="#333" stroke-width="1.5"/>`);
+  return out.join('');
+}
+function leader(a, L, R){
+  const dx = L.x - a.x, dy = L.y - a.y, d = Math.hypot(dx, dy);
+  const inner = a.small ? 4 : 0;
+  if (d <= R + inner + 1.5) return [0,0,0,0,false];
+  const ux = dx/d, uy = dy/d;
+  return [(a.x + ux*inner).toFixed(1), (a.y + uy*inner).toFixed(1), (L.x - ux*R).toFixed(1), (L.y - uy*R).toFixed(1), true];
+}
+
+function renderEditor(){
+  const g = S.geo;
+  const wrap = document.getElementById('mapWrap');
+  wrap.innerHTML = `<svg viewBox="0 0 ${g.W} ${g.H}" xmlns="http://www.w3.org/2000/svg">${mapInner(true)}</svg>`;
+  const svg = wrap.querySelector('svg');
+  const tip = document.getElementById('tip');
+  svg.addEventListener('mousemove', e => {
+    const t = e.target;
+    if (t.tagName === 'path' && t.dataset.name){ tip.style.display='block'; tip.textContent = t.dataset.name + (S.numbers[t.dataset.iso] ? `（${S.numbers[t.dataset.iso]}）` : ''); tip.style.left = (e.clientX+12)+'px'; tip.style.top = (e.clientY+12)+'px'; }
+    else tip.style.display='none';
+  });
+  svg.addEventListener('mouseleave', () => tip.style.display='none');
+  svg.addEventListener('click', e => {
+    const t = e.target;
+    if (t.tagName === 'path' && t.classList.contains('ct')){
+      const iso = t.dataset.iso;
+      const set = selSet();
+      set.has(iso) ? set.delete(iso) : set.add(iso);
+      onSelectionChanged();
+    }
+  });
+  // 拖曳編號
+  let drag = null;
+  const toSvg = e => { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); };
+  svg.querySelectorAll('.lbl').forEach(el => {
+    el.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      const iso = el.dataset.iso, p = toSvg(e), L = S.labels[iso];
+      drag = {el, iso, dx: L.x - p.x, dy: L.y - p.y, moved:false};
+      el.setPointerCapture(e.pointerId);
+    });
+    el.addEventListener('pointermove', e => {
+      if (!drag || drag.el !== el) return;
+      const p = toSvg(e);
+      const x = Math.max(0, Math.min(g.W, p.x + drag.dx)), y = Math.max(0, Math.min(g.H, p.y + drag.dy));
+      S.labels[drag.iso] = {x, y, manual:true}; drag.moved = true;
+      el.setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)})`);
+      const ln = svg.querySelector('#ld-' + drag.iso);
+      const [x1,y1,x2,y2,show] = leader(g.anchors[drag.iso], S.labels[drag.iso], labelR());
+      if (ln){ ln.setAttribute('x1',x1); ln.setAttribute('y1',y1); ln.setAttribute('x2',x2); ln.setAttribute('y2',y2); show ? ln.removeAttribute('visibility') : ln.setAttribute('visibility','hidden'); }
+    });
+    const end = e => { if (drag && drag.el === el){ if (drag.moved) schedulePreview(); drag = null; } };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    el.addEventListener('click', e => e.stopPropagation());
+  });
+}
+
+/* ======================= 列印版面 ======================= */
+function pageDims(orient){
+  const [w,h] = S.paper === 'A3' ? [297,420] : [210,297];
+  return orient === 'landscape' ? [h,w] : [w,h];
+}
+function wrapText(items, maxW, fs){
+  // 粗估：中文字寬 ≈ 字級
+  const lines = []; let cur = '', curW = 0;
+  const sep = '　';
+  for (const it of items){
+    const w = (it.length + 1) * fs;
+    if (cur && curW + w > maxW){ lines.push(cur); cur = ''; curW = 0; }
+    cur += (cur ? sep : '') + it; curW += w;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+function computeLayout(){
+  const N = Object.keys(S.numbers).length;
+  const mapAspect = S.geo.W / S.geo.H;
+  const tryOrient = o => {
+    const [pw, ph] = pageDims(o);
+    const k = S.paper === 'A3' ? 1.3 : 1;
+    const m = S.paper === 'A3' ? 15 : 11;
+    const headerH = 13*k;
+    const cx = m, cy = m + headerH, cw = pw - 2*m;
+    let ch = ph - 2*m - headerH;
+    // 詞庫
+    let bank = null;
+    if (S.bank && N){
+      const fs = 3.6*k;
+      const lines = wrapText(S.bankOrder, cw - 8*k, fs);
+      const bh = (lines.length * fs * 1.55) + 9*k;
+      bank = {lines, fs, h:bh};
+    }
+    const res = [];
+    const C = CELLS[S.cell] || CELLS.L;
+    const numW = C.num, nameW = C.name, gap = 3*k, pairW = numW + nameW;
+    for (const pos of ['right','bottom','page2']){
+      let bestPos = null;
+      for (const rowH of [C.row]){
+        let mapBox, tableBox, page2 = false, bankBox = null;
+        let avH = ch - (bank ? bank.h + 4*k : 0);
+        if (pos === 'right'){
+          const rowsPer = Math.floor(avH / rowH) - 1;
+          if (rowsPer < 1) continue;
+          const cols = Math.ceil(N / rowsPer);
+          const tw = cols*pairW + (cols-1)*gap;
+          const mw = cw - tw - 6*k;
+          if (mw < cw*0.5) continue;
+          const sc = Math.min(mw / S.geo.W, avH / S.geo.H);
+          mapBox = {x:cx, y:cy, w:S.geo.W*sc, h:S.geo.H*sc};
+          tableBox = {x:cx + cw - tw, y:cy, cols, rowsPer, rowH, numW, nameW, gap};
+          if (bank) bankBox = {x:cx, y:cy + avH + 4*k, w:cw, h:bank.h};
+        } else if (pos === 'bottom'){
+          const cols = Math.max(1, Math.floor((cw + gap) / (pairW + gap)));
+          const rowsPer = Math.ceil(N / cols);
+          const useCols = Math.ceil(N / rowsPer);
+          const th = (rowsPer + 1) * rowH;
+          const mh = avH - th - 5*k;
+          if (mh < avH*0.45) continue;
+          const sc = Math.min(cw / S.geo.W, mh / S.geo.H);
+          const mw = S.geo.W*sc;
+          mapBox = {x:cx + (cw - mw)/2, y:cy, w:mw, h:S.geo.H*sc};
+          const tw = useCols*pairW + (useCols-1)*gap;
+          tableBox = {x:cx + (cw - tw)/2, y:cy + S.geo.H*sc + 5*k, cols:useCols, rowsPer, rowH, numW, nameW, gap};
+          if (bank) bankBox = {x:cx, y:tableBox.y + th + 4*k, w:cw, h:bank.h};
+        } else {
+          page2 = true;
+          const sc = Math.min(cw / S.geo.W, ch / S.geo.H);
+          const mw = S.geo.W*sc;
+          mapBox = {x:cx + (cw - mw)/2, y:cy, w:mw, h:S.geo.H*sc};
+          const rH = C.row;
+          const rowsPer = Math.max(1, Math.floor((ch - (bank ? bank.h + 4*k : 0)) / rH) - 1);
+          const cols = Math.ceil(N / rowsPer);
+          const nW = Math.min(C.name * 1.25, (cw - (cols-1)*gap) / Math.max(cols,1) - numW);
+          const tw = cols*(numW+nW) + (cols-1)*gap;
+          tableBox = {x:cx + (cw - tw)/2, y:cy, cols, rowsPer, rowH:rH, numW, nameW:nW, gap};
+          if (bank) bankBox = {x:cx, y:cy + (Math.min(rowsPer,N)+1)*rH + 6*k, w:cw, h:bank.h};
+        }
+        const cand = {orient:o, pos, pw, ph, k, m, headerH, mapBox, tableBox, page2, bank, bankBox, score: mapBox.w*mapBox.h * (page2 ? 0.75 : 1)};
+        // 地圖面積差不多時，偏好較高的格子（好書寫）
+        if (!bestPos || cand.score > bestPos.score * 1.06) bestPos = cand;
+        if (page2) break;
+      }
+      if (bestPos) res.push(bestPos);
+    }
+    return res;
+  };
+  let orients = S.orient === 'auto' ? ['landscape','portrait'] : [S.orient];
+  let cands = [];
+  for (const o of orients) cands = cands.concat(tryOrient(o));
+  if (S.tablePos !== 'auto') { const f = cands.filter(c => c.pos === S.tablePos); if (f.length) cands = f; }
+  else {
+    const same = cands.filter(c => !c.page2);
+    // 同頁版面若地圖面積至少達整頁版面的 55%，優先同頁
+    const best2 = cands.filter(c => c.page2).sort((a,b)=>b.score-a.score)[0];
+    const okSame = same.filter(c => !best2 || c.mapBox.w*c.mapBox.h >= 0.55 * best2.mapBox.w*best2.mapBox.h);
+    if (okSame.length) cands = okSame;
+  }
+  cands.sort((a,b) => b.score - a.score);
+  return cands[0];
+}
+function buildPages(answer){
+  const L = computeLayout();
+  if (!L) return [];
+  const {pw, ph, k, m} = L;
+  const N = Object.keys(S.numbers).length;
+  const order = Object.entries(S.numbers).sort((a,b) => a[1]-b[1]).map(e => e[0]);
+  const header = (sub) => {
+    const t = esc(S.title || '') + (answer ? '（解答）' : '') + (sub ? ' ' + sub : '');
+    let s = `<text x="${m}" y="${m + 7*k}" font-size="${6.2*k}" font-weight="700">${t}</text>`;
+    if (S.nameLine && !answer){
+      const fs = 3.8*k;
+      s += `<text x="${pw - m}" y="${m + 7*k}" font-size="${fs}" text-anchor="end">班級：＿＿＿＿　座號：＿＿＿　姓名：＿＿＿＿＿＿</text>`;
+    }
+    s += `<line x1="${m}" y1="${m + 10.5*k}" x2="${pw - m}" y2="${m + 10.5*k}" stroke="#333" stroke-width="${0.35*k}"/>`;
+    return s;
+  };
+  const mapEl = mb => `<svg x="${mb.x.toFixed(2)}" y="${mb.y.toFixed(2)}" width="${mb.w.toFixed(2)}" height="${mb.h.toFixed(2)}" viewBox="0 0 ${S.geo.W} ${S.geo.H}" preserveAspectRatio="xMidYMid meet">${mapInner(false)}</svg>`;
+  const tableEl = tb => {
+    const out = [];
+    const sw = 0.3, fsNum = Math.min(tb.rowH*0.45, 4.6), fsName = Math.min(tb.rowH*0.45, 4.6);
+    for (let c=0; c<tb.cols; c++){
+      const x = tb.x + c*(tb.numW + tb.nameW + tb.gap);
+      const items = order.slice(c*tb.rowsPer, (c+1)*tb.rowsPer);
+      if (!items.length) continue;
+      const y0 = tb.y;
+      out.push(`<rect x="${x}" y="${y0}" width="${tb.numW + tb.nameW}" height="${tb.rowH}" fill="#ebe7df"/>`);
+      out.push(`<text x="${x + tb.numW/2}" y="${y0 + tb.rowH*0.66}" font-size="${fsName*0.85}" text-anchor="middle" font-weight="700">編號</text>`);
+      out.push(`<text x="${x + tb.numW + tb.nameW/2}" y="${y0 + tb.rowH*0.66}" font-size="${fsName*0.85}" text-anchor="middle" font-weight="700">國家名稱</text>`);
+      items.forEach((iso, i) => {
+        const y = y0 + (i+1)*tb.rowH;
+        out.push(`<text x="${x + tb.numW/2}" y="${y + tb.rowH*0.66}" font-size="${fsNum}" text-anchor="middle" font-weight="700">${S.numbers[iso]}</text>`);
+        if (answer){ const nm = COUNTRY[iso].name; const f = Math.min(fsName, (tb.nameW - 3*k) / nm.length); out.push(`<text x="${x + tb.numW + 1.5*k}" y="${y + tb.rowH*0.5 + f*0.36}" font-size="${f.toFixed(2)}" fill="#b02a1a">${esc(nm)}</text>`); }
+      });
+      const h = (items.length + 1)*tb.rowH;
+      out.push(`<g fill="none" stroke="#333" stroke-width="${sw}">`);
+      out.push(`<rect x="${x}" y="${y0}" width="${tb.numW + tb.nameW}" height="${h}"/>`);
+      out.push(`<line x1="${x + tb.numW}" y1="${y0}" x2="${x + tb.numW}" y2="${y0 + h}"/>`);
+      for (let i=1; i<=items.length; i++) out.push(`<line x1="${x}" y1="${y0 + i*tb.rowH}" x2="${x + tb.numW + tb.nameW}" y2="${y0 + i*tb.rowH}"/>`);
+      out.push(`</g>`);
+    }
+    return out.join('');
+  };
+  const bankEl = bb => {
+    if (!bb || !L.bank) return '';
+    const fs = L.bank.fs;
+    let s = `<rect x="${bb.x}" y="${bb.y}" width="${bb.w}" height="${bb.h}" fill="none" stroke="#333" stroke-width="${0.25*k}" rx="${1.5*k}"/>`;
+    s += `<text x="${bb.x + 3*k}" y="${bb.y + 5.2*k}" font-size="${fs}" font-weight="700">國名選項：</text>`;
+    L.bank.lines.forEach((ln, i) => { s += `<text x="${bb.x + 4*k}" y="${bb.y + 5.2*k + (i+1)*fs*1.55}" font-size="${fs}">${esc(ln)}</text>`; });
+    return s;
+  };
+  const wrap = body => `<svg xmlns="http://www.w3.org/2000/svg" width="${pw}mm" height="${ph}mm" viewBox="0 0 ${pw} ${ph}" font-family="${FONT}" fill="#111"><rect width="${pw}" height="${ph}" fill="#fff"/>${body}</svg>`;
+  const pages = [];
+  if (!L.page2){
+    pages.push(wrap(header('') + mapEl(L.mapBox) + (N ? tableEl(L.tableBox) : '') + bankEl(L.bankBox)));
+  } else {
+    pages.push(wrap(header('') + mapEl(L.mapBox)));
+    pages.push(wrap(header('— 作答表') + (N ? tableEl(L.tableBox) : '') + bankEl(L.bankBox)));
+  }
+  return {pages, L};
+}
+
+/* ======================= PDF 產生 ======================= */
+function svgToPng(svgStr, pw, ph, dpi){
+  return new Promise((res, rej) => {
+    const img = new Image();
+    const W = Math.round(pw/25.4*dpi), H = Math.round(ph/25.4*dpi);
+    const s = svgStr.replace(/width="[\d.]+mm" height="[\d.]+mm"/, `width="${W}" height="${H}"`);
+    img.onload = () => {
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0,0,W,H);
+      ctx.drawImage(img, 0, 0, W, H);
+      cv.toBlob(b => b ? b.arrayBuffer().then(res) : rej(new Error('canvas')), 'image/png');
+    };
+    img.onerror = () => rej(new Error('svg render'));
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
+  });
+}
+async function makePdf(kinds){
+  await loadPdfLib();
+  const {PDFDocument} = PDFLib;
+  const doc = await PDFDocument.create();
+  doc.setTitle(S.title || '國家填圖');
+  for (const kind of kinds){
+    const {pages, L} = buildPages(kind === 'answer');
+    const dpi = S.paper === 'A3' ? 240 : 300;
+    for (const p of pages){
+      const png = await svgToPng(p, L.pw, L.ph, dpi);
+      const im = await doc.embedPng(png);
+      const page = doc.addPage([L.pw/25.4*72, L.ph/25.4*72]);
+      page.drawImage(im, {x:0, y:0, width:L.pw/25.4*72, height:L.ph/25.4*72});
+    }
+  }
+  return await doc.save();
+}
+let downloadsNS = undefined;
+async function getDownloads(){
+  if (downloadsNS !== undefined) return downloadsNS;
+  if (window.claude && typeof window.claude.use === 'function'){
+    try { downloadsNS = await window.claude.use('downloads'); } catch(e){ downloadsNS = null; }
+  } else downloadsNS = null;
+  return downloadsNS;
+}
+async function savePdf(kinds, suffix){
+  if (!Object.keys(S.numbers).length){ toast('請先勾選至少一個國家'); return; }
+  const btns = document.querySelectorAll('.dl button'); btns.forEach(b => b.disabled = true);
+  const note = document.getElementById('dlNote'); note.textContent = '正在產生 PDF…';
+  try {
+    const bytes = await makePdf(kinds);
+    const name = `${(S.title || '國家填圖').replace(/[\\/:*?"<>|]/g,'')}_${suffix}_${S.paper}.pdf`;
+    const blob = new Blob([bytes], {type:'application/pdf'});
+    const dl = await getDownloads();
+    if (dl){
+      try { await dl.save({filename:name, data:blob}); note.textContent = '已送出下載。'; }
+      catch(e){ note.textContent = e && e.code === 'declined' ? '已取消下載。' : '下載失敗：' + ((e && (e.message || e.code)) || ''); }
+    } else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      note.textContent = '若沒有開始下載，請在 claude.ai 開啟此頁面後再試。';
+    }
+  } catch(e){
+    note.textContent = '產生 PDF 時發生錯誤：' + e.message;
+  } finally { btns.forEach(b => b.disabled = false); }
+}
+
+/* ======================= 介面 ======================= */
+function toast(msg){ const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200); }
+function renderConts(){
+  const el = document.getElementById('conts');
+  el.innerHTML = Object.entries(CONTINENTS).map(([k,c]) => `<button data-k="${k}" class="${k===S.cont?'on':''}">${c.name}</button>`).join('');
+  el.querySelectorAll('button').forEach(b => b.onclick = () => setCont(b.dataset.k));
+}
+function renderList(){
+  const c = CONTINENTS[S.cont], set = selSet(), A = S.geo.anchors;
+  const el = document.getElementById('clist');
+  const groups = Object.keys(c.groups);
+  el.innerHTML = groups.map(g => {
+    const items = c.list.filter(r => r.group === g);
+    const on = items.filter(r => set.has(r.iso2)).length;
+    return `<div class="grp"><div class="grp-h"><input type="checkbox" data-g="${esc(g)}" ${on===items.length?'checked':''}>${esc(g)}<span class="cnt">${on}/${items.length}</span></div>
+      <div class="grp-b">${items.map(r => `<label class="${A[r.iso2] && A[r.iso2].nogeo ? 'nogeo' : ''}" title="${A[r.iso2] && A[r.iso2].nogeo ? '此國無邊界資料，以圓圈標示位置' : ''}"><input type="checkbox" data-iso="${r.iso2}" ${set.has(r.iso2)?'checked':''}>${esc(r.name)}${S.numbers[r.iso2] ? ` <span class="muted">#${S.numbers[r.iso2]}</span>` : ''}</label>`).join('')}</div></div>`;
+  }).join('');
+  el.querySelectorAll('input[data-g]').forEach(cb => {
+    const g = cb.dataset.g; const items = c.list.filter(r => r.group === g);
+    const on = items.filter(r => set.has(r.iso2)).length;
+    cb.indeterminate = on > 0 && on < items.length;
+    cb.onchange = () => { items.forEach(r => cb.checked ? set.add(r.iso2) : set.delete(r.iso2)); onSelectionChanged(); };
+  });
+  el.querySelectorAll('input[data-iso]').forEach(cb => cb.onchange = () => { cb.checked ? set.add(cb.dataset.iso) : set.delete(cb.dataset.iso); onSelectionChanged(true); });
+  const n = selectedList().length;
+  document.getElementById('selCount').textContent = `已選 ${n} / ${c.list.length} 國`;
+}
+function renderTablePrev(){
+  const order = Object.entries(S.numbers).sort((a,b) => a[1]-b[1]);
+  document.getElementById('tablePrev').innerHTML = order.map(([iso,n]) => `<div><b>${n}</b><span>${esc(COUNTRY[iso].name)}</span></div>`).join('');
+}
+let prevTimer = null;
+function schedulePreview(){ clearTimeout(prevTimer); prevTimer = setTimeout(renderPreview, 120); }
+function renderPreview(){
+  const res = buildPages(S.prevMode === 'answer');
+  const el = document.getElementById('pagePrev');
+  if (!res.pages || !res.pages.length){ el.innerHTML = '<div class="muted">請先勾選國家。</div>'; return; }
+  el.innerHTML = res.pages.map(p => p.replace(/width="[\d.]+mm" height="[\d.]+mm"/, `style="width:${res.L.pw >= res.L.ph ? 900 : 640}px"`)).join('');
+  const posName = {right:'表格在地圖右側', bottom:'表格在地圖下方', page2:'表格另起一頁'}[res.L.pos];
+  document.getElementById('prevInfo').textContent = `${S.paper} ${res.L.orient === 'landscape' ? '橫式' : '直式'}・${posName}・共 ${res.pages.length} 頁`;
+}
+function refreshAll(){
+  renderEditor(); renderList(); renderTablePrev(); schedulePreview();
+}
+function onSelectionChanged(keepScroll){
+  const clist = document.getElementById('clist'); const st = clist.scrollTop;
+  shuffleNumbers(); updateFs(); layoutLabels(false); refreshAll();
+  clist.scrollTop = st;
+}
+function setCont(k){
+  S.cont = k;
+  if (!S.selected[k]) S.selected[k] = new Set(CONTINENTS[k].list.map(r => r.iso2));
+  if (!S.titleTouched){ S.title = CONTINENTS[k].name + '國家填圖'; document.getElementById('title').value = S.title; }
+  S.labels = {};
+  buildGeo(); shuffleNumbers(); updateFs(); layoutLabels(true);
+  renderConts(); refreshAll();
+  document.getElementById('clist').scrollTop = 0;
+}
+function bindSeg(id, key, after){
+  const el = document.getElementById(id);
+  el.querySelectorAll('button').forEach(b => b.onclick = () => {
+    el.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    S[key] = b.dataset.v; (after || schedulePreview)();
+  });
+}
+function bindUI(){
+  document.getElementById('allOn').onclick = () => { CONTINENTS[S.cont].list.forEach(r => selSet().add(r.iso2)); onSelectionChanged(); };
+  document.getElementById('allOff').onclick = () => { selSet().clear(); onSelectionChanged(); };
+  document.getElementById('shuffle').onclick = () => { shuffleNumbers(); refreshAll(); toast('已重新亂數編號'); };
+  document.getElementById('relayout').onclick = () => { layoutLabels(true); refreshAll(); };
+  const title = document.getElementById('title');
+  title.oninput = () => { S.title = title.value; S.titleTouched = true; schedulePreview(); };
+  const relayoutPrint = () => { updateFs(); layoutLabels(false); renderEditor(); schedulePreview(); };
+  bindSeg('paperSeg', 'paper', relayoutPrint); bindSeg('cellSeg', 'cell', relayoutPrint); bindSeg('orientSeg', 'orient', relayoutPrint);
+  bindSeg('prevSeg', 'prevMode', renderPreview);
+  document.getElementById('tablePos').onchange = e => { S.tablePos = e.target.value; relayoutPrint(); };
+  const fsEl = document.getElementById('fontSize');
+  fsEl.oninput = () => { S.labelPt = +fsEl.value; updateFs(); layoutLabels(false); renderEditor(); schedulePreview(); };
+  const chk = (id, key) => document.getElementById(id).onchange = e => { S[key] = e.target.checked; renderEditor(); schedulePreview(); };
+  chk('optHL','hl'); chk('optOcean','ocean'); chk('optName','nameLine');
+  document.getElementById('optBank').onchange = e => { S.bank = e.target.checked; relayoutPrint(); };
+  document.querySelectorAll('.tabs .tab').forEach(t => t.onclick = () => {
+    document.querySelectorAll('.tabs .tab').forEach(x => x.classList.toggle('on', x === t));
+    document.getElementById('tab-edit').style.display = t.dataset.tab === 'edit' ? '' : 'none';
+    document.getElementById('tab-prev').style.display = t.dataset.tab === 'prev' ? '' : 'none';
+    if (t.dataset.tab === 'prev') renderPreview();
+  });
+  document.getElementById('pdfStudent').onclick = () => savePdf(['student'], '學生版');
+  document.getElementById('pdfAnswer').onclick = () => savePdf(['answer'], '解答版');
+  document.getElementById('pdfBoth').onclick = () => savePdf(['student','answer'], '學生版含解答');
+}
+
+(async function init(){
+  renderConts(); bindUI();
+  const st = document.getElementById('status');
+  try {
+    S.world = await loadLibs();
+    st.style.display = 'none';
+    setCont('asia');
+    loadPdfLib().catch(() => {});
+    getDownloads();
+  } catch(e){
+    st.className = 'status err'; st.textContent = e.message;
+  }
+})();
+</script>
+</body>
+</html>
